@@ -7,14 +7,13 @@ use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
-use Spatie\Permission\Models\Role;
 
 class UserController extends Controller
 {
     public function index(Request $request): JsonResponse
     {
         $query = User::with(['roles:id,name'])
-            ->when($request->search, fn ($q) => $q->where('name', 'like', "%{$request->search}%")->orWhere('email', 'like', "%{$request->search}%"))
+            ->when($request->search, fn ($q) => $q->where(fn ($w) => $w->where('name', 'like', "%{$request->search}%")->orWhere('email', 'like', "%{$request->search}%")))
             ->orderBy('name');
 
         return response()->json($query->paginate($request->per_page ?? 25));
@@ -36,7 +35,7 @@ class UserController extends Controller
             'password' => Hash::make($validated['password']),
         ]);
 
-        if (!empty($validated['roles'])) {
+        if (! empty($validated['roles'])) {
             $user->syncRoles($validated['roles']);
         }
 
@@ -52,11 +51,15 @@ class UserController extends Controller
     {
         $validated = $request->validate([
             'name' => ['sometimes', 'string', 'max:255'],
-            'email' => ['sometimes', 'email', 'unique:users,email,' . $user->id],
+            'email' => ['sometimes', 'email', 'unique:users,email,'.$user->id],
             'password' => ['sometimes', 'min:8'],
             'roles' => ['array'],
             'roles.*' => ['exists:roles,name'],
         ]);
+
+        if ($user->id === $request->user()->id && isset($validated['roles']) && ! in_array('Administrator', $validated['roles'], true)) {
+            return response()->json(['message' => 'You cannot remove the Administrator role from your own account.'], 422);
+        }
 
         if (isset($validated['password'])) {
             $validated['password'] = Hash::make($validated['password']);

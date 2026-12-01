@@ -3,8 +3,10 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Models\CompanyProfile;
+use App\Models\Damage;
+use App\Models\EquipmentReturn;
 use App\Models\Invoice;
-use App\Models\InvoiceDetail;
 use App\Models\InvoiceAllocation;
 use App\Models\RentalPeriod;
 use App\Models\ReturnDetail;
@@ -161,10 +163,20 @@ class InvoiceController extends Controller
 
     public function show(Invoice $invoice): JsonResponse
     {
-        return response()->json($invoice->load([
+        $invoice->load([
             'customer', 'project', 'invoiceDetails.product', 'invoiceDetails.rentalPeriod',
+            'invoiceDetails.returnDetail:id,quantity_returned,amount_received',
             'paymentAllocations.payment',
-        ]));
+        ]);
+
+        return response()->json([
+            ...$invoice->toArray(),
+            // The return this invoice was raised from (returns are invoiced automatically).
+            'source_return' => EquipmentReturn::where('invoice_id', $invoice->id)->first(['id', 'return_number', 'return_date']),
+            'source_damage' => Damage::where('invoice_id', $invoice->id)->first(['id', 'damage_number', 'damage_date']),
+            // Letterhead for the printable invoice.
+            'company' => CompanyProfile::first(['legal_name', 'address', 'tax_number', 'phone', 'email', 'invoice_footer']),
+        ]);
     }
 
     public function update(Request $request, Invoice $invoice): JsonResponse
@@ -286,7 +298,7 @@ class InvoiceController extends Controller
             ->where('status', 'CLOSED')
             ->first();
 
-        if (!$period) {
+        if (! $period) {
             return null;
         }
 
@@ -300,7 +312,7 @@ class InvoiceController extends Controller
     {
         $period = RentalPeriod::where('source_dispatch_detail_id', $detail->dispatch_detail_id)->first();
 
-        if (!$period || !$period->rental_end_date) {
+        if (! $period || ! $period->rental_end_date) {
             return 0;
         }
 

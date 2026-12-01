@@ -30,7 +30,7 @@ export default function QuickAddVehicle({ isOpen, onClose, onSuccess }) {
     >
       <form className="space-y-3">
         <FormField label="Registration Number" name="registration_number" register={register} error={errors.registration_number} required />
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <FormField label="Vehicle Type" name="vehicle_type" register={register} error={errors.vehicle_type} />
           <FormField label="Make / Model" name="make_model" register={register} error={errors.make_model} />
         </div>

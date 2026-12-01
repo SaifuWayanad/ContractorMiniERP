@@ -4,7 +4,9 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
 use App\Models\InventoryBalance;
+use App\Models\Location;
 use App\Models\ProductMovement;
+use App\Models\Project;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -20,7 +22,15 @@ class InventoryBalanceController extends Controller
             ->where('quantity_on_hand', '>', 0)
             ->orderByDesc('quantity_on_hand');
 
-        return response()->json($query->paginate($request->per_page ?? 50));
+        $balances = $query->paginate($request->per_page ?? 50);
+        $ids = fn (string $type) => $balances->getCollection()->where('location_type', $type)->pluck('location_id')->unique();
+        $names = [
+            'WAREHOUSE' => Location::whereIn('id', $ids('WAREHOUSE'))->pluck('name', 'id'),
+            'PROJECT' => Project::whereIn('id', $ids('PROJECT'))->pluck('name', 'id'),
+        ];
+        $balances->getCollection()->each(fn ($b) => $b->setAttribute('location_name', ($names[$b->location_type] ?? collect())->get($b->location_id)));
+
+        return response()->json($balances);
     }
 
     public function movements(Request $request): JsonResponse

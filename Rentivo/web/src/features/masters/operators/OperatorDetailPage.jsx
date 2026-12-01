@@ -49,7 +49,7 @@ export default function OperatorDetailPage() {
         <ChevronRight className="h-3.5 w-3.5" />
         <span className="text-gray-900">{op.name}</span>
       </nav>
-      <div className="mb-6 flex items-start justify-between">
+      <div className="mb-6 flex items-start justify-between flex-wrap gap-3">
         <div>
           <h1 className="text-2xl font-bold text-gray-900">{op.name}</h1>
           <p className="mt-1 text-sm text-gray-500">{op.phone}</p>
@@ -68,7 +68,7 @@ export default function OperatorDetailPage() {
         </div>
       </div>
       <div className="rounded-xl bg-white p-6 shadow-sm ring-1 ring-gray-200">
-        <dl className="grid grid-cols-2 gap-6">
+        <dl className="grid grid-cols-1 sm:grid-cols-2 gap-6">
           <DetailField label="Name" value={op.name} />
           <div>
             <dt className="text-xs font-medium uppercase tracking-wide text-gray-400">Status</dt>

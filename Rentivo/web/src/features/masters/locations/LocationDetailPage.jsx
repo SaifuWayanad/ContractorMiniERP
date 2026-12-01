@@ -48,7 +48,7 @@ export default function LocationDetailPage() {
         <span className="text-gray-900">{loc.name}</span>
       </nav>
 
-      <div className="mb-6 flex items-start justify-between">
+      <div className="mb-6 flex items-start justify-between flex-wrap gap-3">
         <div>
           <h1 className="text-2xl font-bold text-gray-900">{loc.name}</h1>
           <p className="mt-1 text-sm text-gray-500">{loc.code} · {loc.location_type}</p>
@@ -69,7 +69,7 @@ export default function LocationDetailPage() {
       </div>
 
       <div className="rounded-xl bg-white p-6 shadow-sm ring-1 ring-gray-200">
-        <dl className="grid grid-cols-2 gap-6">
+        <dl className="grid grid-cols-1 sm:grid-cols-2 gap-6">
           <DetailField label="Code" value={loc.code} />
           <DetailField label="Name" value={loc.name} />
           <DetailField label="Type" value={loc.location_type} />

@@ -29,7 +29,7 @@ export default function Customer360Page() {
       </div>
 
       {/* KPI cards */}
-      <div className="mb-6 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
+      <div className="mb-6 grid grid-cols-1 sm:grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
         {[
           { label: 'Active Projects', value: customer.stats?.active_projects ?? '—' },
           { label: 'Equipment at Sites', value: customer.stats?.total_equipment ?? '—' },
@@ -68,7 +68,7 @@ export default function Customer360Page() {
       {/* Tab content */}
       <div className="rounded-xl bg-white p-6 shadow-sm ring-1 ring-gray-200">
         {activeTab === 'Overview' && (
-          <div className="grid grid-cols-2 gap-4 text-sm">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
             <div><span className="font-medium text-gray-600">Legal Name:</span> <span>{customer.legal_name ?? '—'}</span></div>
             <div><span className="font-medium text-gray-600">Contact:</span> <span>{customer.contact_person ?? '—'}</span></div>
             <div><span className="font-medium text-gray-600">Phone:</span> <span>{customer.phone ?? '—'}</span></div>

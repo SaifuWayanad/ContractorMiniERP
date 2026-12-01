@@ -38,7 +38,7 @@ export default function TransfersPage() {
 
   return (
     <div>
-      <div className="mb-6 flex items-center justify-between">
+      <div className="mb-6 flex items-center justify-between flex-wrap gap-3">
         <div><h1 className="text-2xl font-bold text-gray-900">Transfers</h1><p className="mt-1 text-sm text-gray-500">Project-to-project equipment transfers</p></div>
         <button onClick={() => navigate('/transfers/new')} className="flex items-center gap-2 rounded-lg bg-primary-600 px-4 py-2 text-sm font-semibold text-white hover:bg-primary-700">
           <Plus className="h-4 w-4" /> New Transfer

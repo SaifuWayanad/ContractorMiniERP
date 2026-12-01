@@ -46,7 +46,7 @@ export default function LocationsPage() {
 
   return (
     <div>
-      <div className="mb-6 flex items-center justify-between">
+      <div className="mb-6 flex items-center justify-between flex-wrap gap-3">
         <div>
           <h1 className="text-2xl font-bold text-gray-900">Locations</h1>
           <p className="mt-1 text-sm text-gray-500">Manage warehouses and stores</p>

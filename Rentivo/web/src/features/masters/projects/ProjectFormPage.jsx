@@ -6,6 +6,7 @@ import { z } from 'zod'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { ChevronRight, Save } from 'lucide-react'
 import { get, post, put } from '../../../services/apiClient'
+import { nullsToEmpty } from '../../../utils/formValues'
 import FormField from '../../../components/Form/FormField'
 import CustomSelect from '../../../components/Form/CustomSelect'
 import QuickAddCustomer from '../../../components/QuickAdd/QuickAddCustomer'
@@ -19,17 +20,8 @@ const schema = z.object({
   contact_phone: z.string().optional(),
   start_date: z.string().min(1, 'Required'),
   expected_end_date: z.string().optional(),
-  status: z.enum(['DRAFT', 'ACTIVE', 'CLOSURE_IN_PROGRESS', 'CLOSED', 'CANCELLED']).default('DRAFT'),
   notes: z.string().optional(),
 })
-
-const STATUS_OPTIONS = [
-  { value: 'DRAFT', label: 'Draft' },
-  { value: 'ACTIVE', label: 'Active' },
-  { value: 'CLOSURE_IN_PROGRESS', label: 'Closure In Progress' },
-  { value: 'CLOSED', label: 'Closed' },
-  { value: 'CANCELLED', label: 'Cancelled' },
-]
 
 export default function ProjectFormPage() {
   const { id } = useParams()
@@ -50,21 +42,20 @@ export default function ProjectFormPage() {
 
   const { register, handleSubmit, reset, setValue, watch, formState: { errors } } = useForm({
     resolver: zodResolver(schema),
-    defaultValues: { status: 'DRAFT' },
   })
 
   useEffect(() => {
     if (existing) {
       const p = existing.data ?? existing
-      reset({ ...p, customer_id: String(p.customer_id) })
+      reset({ ...nullsToEmpty(p), customer_id: String(p.customer_id) })
     }
   }, [existing, reset])
 
   const mutation = useMutation({
     mutationFn: (payload) => isEdit ? put(`/projects/${id}`, payload) : post('/projects', payload),
-    onSuccess: (res) => {
+    onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['projects'] })
-      navigate(`/projects/${(res.data ?? res).id}`)
+      navigate('/masters/projects')
     },
   })
 
@@ -87,12 +78,11 @@ export default function ProjectFormPage() {
           <div className="space-y-4">
             <CustomSelect label="Customer" name="customer_id" required options={customers} register={register} setValue={setValue} watch={watch} error={errors.customer_id}
               quickAdd={{ label: 'customer', render: (props) => <QuickAddCustomer {...props} /> }} />
-            <div className="grid grid-cols-2 gap-4">
-              <FormField label="Code" name="code" register={register} error={errors.code} />
-              <CustomSelect label="Status" name="status" options={STATUS_OPTIONS} register={register} setValue={setValue} watch={watch} />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <FormField label="Code" name="code" register={register} error={errors.code} readOnly tabIndex={-1} placeholder="Auto-generated" />
+              <FormField label="Name" name="name" register={register} error={errors.name} required />
             </div>
-            <FormField label="Name" name="name" register={register} error={errors.name} required />
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <FormField label="Start Date" name="start_date" type="date" register={register} error={errors.start_date} required />
               <FormField label="Expected End Date" name="expected_end_date" type="date" register={register} error={errors.expected_end_date} />
             </div>
@@ -103,7 +93,7 @@ export default function ProjectFormPage() {
           <h2 className="mb-4 text-sm font-semibold text-gray-700">Site &amp; Contact</h2>
           <div className="space-y-4">
             <FormField label="Site Address" name="site_address" type="textarea" register={register} error={errors.site_address} />
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <FormField label="Contact Person" name="contact_person" register={register} error={errors.contact_person} />
               <FormField label="Contact Phone" name="contact_phone" register={register} error={errors.contact_phone} />
             </div>

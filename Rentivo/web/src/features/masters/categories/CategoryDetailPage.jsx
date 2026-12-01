@@ -54,7 +54,7 @@ export default function CategoryDetailPage() {
       </nav>
 
       {/* Header */}
-      <div className="mb-6 flex items-start justify-between">
+      <div className="mb-6 flex items-start justify-between flex-wrap gap-3">
         <div>
           <h1 className="text-2xl font-bold text-gray-900">{cat.name}</h1>
           <p className="mt-1 text-sm text-gray-500">{cat.code}</p>
@@ -89,7 +89,7 @@ export default function CategoryDetailPage() {
 
       {/* Detail card */}
       <div className="rounded-xl bg-white p-6 shadow-sm ring-1 ring-gray-200">
-        <dl className="grid grid-cols-2 gap-6">
+        <dl className="grid grid-cols-1 sm:grid-cols-2 gap-6">
           <DetailField label="Code" value={cat.code} />
           <DetailField label="Name" value={cat.name} />
           <div className="col-span-2">

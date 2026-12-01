@@ -6,6 +6,7 @@ import { z } from 'zod'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { ChevronRight, Save } from 'lucide-react'
 import { get, post, put } from '../../../services/apiClient'
+import { nullsToEmpty } from '../../../utils/formValues'
 import FormField from '../../../components/Form/FormField'
 import CustomSelect from '../../../components/Form/CustomSelect'
 
@@ -37,12 +38,12 @@ export default function OperatorFormPage() {
   })
 
   useEffect(() => {
-    if (existing) reset({ ...(existing.data ?? existing) })
+    if (existing) reset(nullsToEmpty(existing.data ?? existing))
   }, [existing, reset])
 
   const mutation = useMutation({
     mutationFn: (payload) => isEdit ? put(`/operators/${id}`, payload) : post('/operators', payload),
-    onSuccess: (res) => { qc.invalidateQueries({ queryKey: ['operators'] }); navigate(`/masters/operators/${(res.data ?? res).id}`) },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['operators'] }); navigate('/masters/operators') },
   })
 
   if (isEdit && isLoading) return <div className="animate-pulse h-8 w-48 rounded bg-gray-200" />
@@ -58,11 +59,11 @@ export default function OperatorFormPage() {
       <div className="rounded-xl bg-white p-6 shadow-sm ring-1 ring-gray-200">
         <form className="space-y-4">
           <FormField label="Name" name="name" register={register} error={errors.name} required />
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <FormField label="Phone" name="phone" register={register} error={errors.phone} />
             <FormField label="License Number" name="license_number" register={register} error={errors.license_number} />
           </div>
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <FormField label="License Expiry" name="license_expiry" type="date" register={register} error={errors.license_expiry} />
             <CustomSelect label="Status" name="status" options={[{ value: 'ACTIVE', label: 'Active' }, { value: 'INACTIVE', label: 'Inactive' }]} register={register} setValue={setValue} watch={watch} />
           </div>

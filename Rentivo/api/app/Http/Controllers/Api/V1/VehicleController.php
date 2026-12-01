@@ -26,7 +26,7 @@ class VehicleController extends Controller
             'vehicle_type' => ['nullable', 'string', 'max:100'],
             'make_model' => ['nullable', 'string', 'max:255'],
             'capacity' => ['nullable', 'string', 'max:100'],
-            'status' => ['in:ACTIVE,INACTIVE,MAINTENANCE'],
+            'status' => ['in:ACTIVE,INACTIVE'],
             'notes' => ['nullable', 'string'],
             'is_active' => ['boolean'],
         ]);
@@ -42,11 +42,11 @@ class VehicleController extends Controller
     public function update(Request $request, Vehicle $vehicle): JsonResponse
     {
         $validated = $request->validate([
-            'registration_number' => ['sometimes', 'string', 'max:50', 'unique:vehicles,registration_number,' . $vehicle->id],
+            'registration_number' => ['sometimes', 'string', 'max:50', 'unique:vehicles,registration_number,'.$vehicle->id],
             'vehicle_type' => ['nullable', 'string', 'max:100'],
             'make_model' => ['nullable', 'string', 'max:255'],
             'capacity' => ['nullable', 'string', 'max:100'],
-            'status' => ['in:ACTIVE,INACTIVE,MAINTENANCE'],
+            'status' => ['in:ACTIVE,INACTIVE'],
             'notes' => ['nullable', 'string'],
             'is_active' => ['boolean'],
         ]);

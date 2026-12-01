@@ -30,10 +30,10 @@ export default function ProjectClosurePage() {
         <div className="animate-pulse h-40 rounded-xl bg-gray-200" />
       ) : !reconciliation ? (
         <div className="rounded-xl bg-white p-6 shadow-sm ring-1 ring-gray-200 text-center">
-          <p className="text-gray-500 mb-4">No active closure process. Initiate closure to begin reconciliation.</p>
+          <p className="text-gray-500 mb-4">No active closure process. Start a closure to begin reconciliation.</p>
           <button onClick={() => initiateMutation.mutate()} disabled={initiateMutation.isPending}
             className="rounded-lg bg-orange-600 px-6 py-2.5 text-sm font-semibold text-white hover:bg-orange-700 disabled:opacity-60">
-            Initiate Closure
+            Closure
           </button>
         </div>
       ) : (
@@ -43,7 +43,7 @@ export default function ProjectClosurePage() {
               <h3 className="font-semibold text-gray-900">Closure Status</h3>
               <StatusBadge status={reconciliation.status} />
             </div>
-            <div className="grid grid-cols-3 gap-4 text-sm">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-sm">
               <div className="text-center"><p className="text-2xl font-bold">{reconciliation.total_dispatched_quantity ?? '—'}</p><p className="text-gray-500 text-xs">Dispatched</p></div>
               <div className="text-center"><p className="text-2xl font-bold">{reconciliation.total_returned_quantity ?? '—'}</p><p className="text-gray-500 text-xs">Returned</p></div>
               <div className="text-center"><p className={`text-2xl font-bold ${(reconciliation.outstanding_quantity ?? 0) > 0 ? 'text-red-600' : 'text-green-600'}`}>{reconciliation.outstanding_quantity ?? '—'}</p><p className="text-gray-500 text-xs">Outstanding</p></div>
@@ -52,7 +52,7 @@ export default function ProjectClosurePage() {
 
           <div className="rounded-xl bg-white shadow-sm ring-1 ring-gray-200 overflow-hidden">
             <div className="border-b border-gray-200 px-6 py-4"><h3 className="font-semibold">Equipment Summary</h3></div>
-            <table className="w-full text-sm">
+            <table className="stack-table w-full text-sm">
               <thead className="bg-gray-50 border-b border-gray-200">
                 <tr>
                   <th className="px-4 py-3 text-left text-xs font-semibold uppercase text-gray-500">Product</th>

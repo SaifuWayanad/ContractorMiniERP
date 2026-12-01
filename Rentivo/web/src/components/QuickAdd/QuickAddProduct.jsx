@@ -40,11 +40,8 @@ export default function QuickAddProduct({ isOpen, onClose, onSuccess }) {
       loading={mutation.isPending}
     >
       <form className="space-y-3">
-        <div className="grid grid-cols-2 gap-3">
-          <FormField label="Code" name="code" register={register} error={errors.code} />
-          <FormField label="Name" name="name" register={register} error={errors.name} required />
-        </div>
-        <div className="grid grid-cols-2 gap-3">
+        <FormField label="Name" name="name" register={register} error={errors.name} required />
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <CustomSelect
             label="Category" name="category_id"
             options={categories.map((c) => ({ value: c.id, label: c.name }))}
@@ -53,7 +50,7 @@ export default function QuickAddProduct({ isOpen, onClose, onSuccess }) {
           />
           <FormField label="Unit of Measure" name="unit_of_measure" register={register} error={errors.unit_of_measure} />
         </div>
-        <div className="grid grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <FormField label="Min Days" name="minimum_rental_days" type="number" register={register} error={errors.minimum_rental_days} />
           <FormField label="Min Amount" name="minimum_rental_amount" type="number" register={register} error={errors.minimum_rental_amount} />
           <FormField label="Add-on/Day" name="addon_amount_per_day" type="number" register={register} error={errors.addon_amount_per_day} />

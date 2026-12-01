@@ -25,6 +25,8 @@ class RentalPeriod extends Model
         'status',
         'closed_at',
         'closed_by',
+        'closed_by_return_detail_id',
+        'closed_by_damage_detail_id',
     ];
 
     protected function casts(): array

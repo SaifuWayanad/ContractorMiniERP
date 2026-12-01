@@ -20,6 +20,8 @@ class PaymentController extends Controller
     {
         $query = Payment::with(['customer:id,name,code'])
             ->when($request->customer_id, fn ($q) => $q->where('customer_id', $request->customer_id))
+            // Payments applied to any of this project's invoices.
+            ->when($request->project_id, fn ($q) => $q->whereHas('paymentAllocations.invoice', fn ($i) => $i->where('project_id', $request->project_id)))
             ->when($request->status, fn ($q) => $q->where('status', $request->status))
             ->orderBy('payment_date', 'desc');
 

@@ -32,10 +32,7 @@ export default function QuickAddLocation({ isOpen, onClose, onSuccess }) {
       loading={mutation.isPending}
     >
       <form className="space-y-3">
-        <div className="grid grid-cols-2 gap-3">
-          <FormField label="Code" name="code" register={register} error={errors.code} />
-          <FormField label="Name" name="name" register={register} error={errors.name} required />
-        </div>
+        <FormField label="Name" name="name" register={register} error={errors.name} required />
         <CustomSelect
           label="Type" name="location_type"
           options={[{ value: 'WAREHOUSE', label: 'Warehouse' }, { value: 'STORE', label: 'Store' }, { value: 'OTHER', label: 'Other' }]}

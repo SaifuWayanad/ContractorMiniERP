@@ -3,6 +3,7 @@ import AppLayout from '../layouts/AppLayout'
 import AuthLayout from '../layouts/AuthLayout'
 import LoginPage from '../features/auth/LoginPage'
 import DashboardPage from '../features/dashboard/DashboardPage'
+import SettingsPage from '../features/settings/SettingsPage'
 import CategoriesPage from '../features/masters/categories/CategoriesPage'
 import CategoryFormPage from '../features/masters/categories/CategoryFormPage'
 import CategoryDetailPage from '../features/masters/categories/CategoryDetailPage'
@@ -31,10 +32,15 @@ import DispatchFormPage from '../features/dispatches/DispatchFormPage'
 import ReturnsPage from '../features/returns/ReturnsPage'
 import ReturnDetailPage from '../features/returns/ReturnDetailPage'
 import ReturnFormPage from '../features/returns/ReturnFormPage'
+import DamagesPage from '../features/damages/DamagesPage'
+import DamageFormPage from '../features/damages/DamageFormPage'
+import DamageDetailPage from '../features/damages/DamageDetailPage'
 import TransfersPage from '../features/transfers/TransfersPage'
 import TransferDetailPage from '../features/transfers/TransferDetailPage'
 import TransferFormPage from '../features/transfers/TransferFormPage'
 import InvoicesPage from '../features/billing/InvoicesPage'
+import InvoicePrintPage from '../features/billing/InvoicePrintPage'
+import InvoiceDetailPage from '../features/billing/InvoiceDetailPage'
 import UninvoicedReturnsPage from '../features/billing/UninvoicedReturnsPage'
 import PaymentsPage from '../features/payments/PaymentsPage'
 import Customer360Page from '../features/customer360/Customer360Page'
@@ -49,6 +55,8 @@ export const router = createBrowserRouter([
     element: <AuthLayout />,
     children: [{ index: true, element: <LoginPage /> }],
   },
+  // Standalone (no app chrome) so it prints cleanly; opened in a new tab.
+  { path: '/billing/invoices/:id/print', element: <ProtectedRoute><InvoicePrintPage /></ProtectedRoute> },
   {
     path: '/',
     element: <ProtectedRoute><AppLayout /></ProtectedRoute>,
@@ -87,19 +95,28 @@ export const router = createBrowserRouter([
       { path: 'dispatches', element: <DispatchesPage /> },
       { path: 'dispatches/new', element: <DispatchFormPage /> },
       { path: 'dispatches/:id', element: <DispatchDetailPage /> },
+      { path: 'dispatches/:id/edit', element: <DispatchFormPage /> },
       { path: 'returns', element: <ReturnsPage /> },
       { path: 'returns/new', element: <ReturnFormPage /> },
       { path: 'returns/:id', element: <ReturnDetailPage /> },
+      { path: 'returns/:id/edit', element: <ReturnFormPage /> },
+      { path: 'damages', element: <DamagesPage /> },
+      { path: 'damages/new', element: <DamageFormPage /> },
+      { path: 'damages/:id', element: <DamageDetailPage /> },
+      { path: 'damages/:id/edit', element: <DamageFormPage /> },
       { path: 'transfers', element: <TransfersPage /> },
       { path: 'transfers/new', element: <TransferFormPage /> },
       { path: 'transfers/:id', element: <TransferDetailPage /> },
       { path: 'billing/invoices', element: <InvoicesPage /> },
+      { path: 'billing/invoices/:id', element: <InvoiceDetailPage /> },
       { path: 'billing/uninvoiced', element: <UninvoicedReturnsPage /> },
       { path: 'payments', element: <PaymentsPage /> },
       { path: 'customers/:id/360', element: <Customer360Page /> },
       { path: 'projects/:id', element: <ProjectDetailPage /> },
       { path: 'projects/:id/closure', element: <ProjectClosurePage /> },
       { path: 'reports/*', element: <ReportsPage /> },
+      { path: 'settings', element: <SettingsPage /> },
+      { path: '*', element: <Navigate to="/dashboard" replace /> },
     ],
   },
 ])

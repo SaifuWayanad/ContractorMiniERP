@@ -1,0 +1,70 @@
+﻿Category,Product Name,Rental Unit,Minimum Rental Days,Minimum Rental Amount (INR),Additional Day Charge (INR),Security Deposit (INR),Available Quantity,Product Code
+Construction Machinery,Mini Concrete Mixer,Piece,1,500,500,2000,5,MACH-001
+Construction Machinery,Standard Concrete Mixer,Piece,1,800,800,3000,3,MACH-002
+Construction Machinery,Heavy Duty Concrete Mixer,Piece,1,1200,1200,5000,2,MACH-003
+Construction Machinery,Needle Concrete Vibrator,Piece,1,350,350,1500,6,MACH-004
+Construction Machinery,Petrol Concrete Vibrator,Piece,1,650,650,2500,3,MACH-005
+Construction Machinery,High Frequency Vibrator,Piece,1,900,900,3500,2,MACH-006
+Construction Machinery,Plate Compactor,Piece,1,900,900,4000,3,MACH-007
+Construction Machinery,Road Roller,Piece,1,2500,2500,10000,1,MACH-008
+Construction Machinery,Tamping Rammer,Piece,1,750,750,3000,2,MACH-009
+Cutting & Drilling,Electric Drill Machine,Piece,1,150,150,800,8,CUT-001
+Cutting & Drilling,Rotary Hammer Drill,Piece,1,300,300,1500,5,CUT-002
+Cutting & Drilling,Demolition Hammer,Piece,1,500,500,2500,4,CUT-003
+Cutting & Drilling,Angle Grinder,Piece,1,180,180,800,8,CUT-004
+Cutting & Drilling,Marble Cutter,Piece,1,250,250,1200,5,CUT-005
+Cutting & Drilling,Circular Saw,Piece,1,300,300,1500,4,CUT-006
+Cutting & Drilling,Wall Chaser Machine,Piece,1,450,450,2000,2,CUT-007
+Cutting & Drilling,Core Cutting Machine,Piece,1,900,900,5000,2,CUT-008
+Scaffolding & Support,H Frame Scaffolding,Piece,1,25,25,100,100,SCAF-001
+Scaffolding & Support,Adjustable Scaffolding Prop,Piece,1,15,15,75,150,SCAF-002
+Scaffolding & Support,Telescopic Jack,Piece,1,20,20,100,100,SCAF-003
+Scaffolding & Support,Base Jack,Piece,1,10,10,50,100,SCAF-004
+Scaffolding & Support,Scaffolding Platform,Piece,1,30,30,150,60,SCAF-005
+Scaffolding & Support,MS Scaffolding Pipe,Piece,1,12,12,60,100,SCAF-006
+Scaffolding & Support,Scaffolding Coupler / Clamp,Piece,1,5,5,25,300,SCAF-007
+Scaffolding & Support,Scaffolding Ladder,Piece,1,50,50,250,20,SCAF-008
+Lifting & Material Handling,Chain Pulley Block 1 Ton,Piece,1,250,250,1500,3,LIFT-001
+Lifting & Material Handling,Chain Pulley Block 2 Ton,Piece,1,400,400,2000,2,LIFT-002
+Lifting & Material Handling,Electric Material Hoist,Piece,1,1200,1200,7000,1,LIFT-003
+Lifting & Material Handling,Manual Winch,Piece,1,350,350,1800,2,LIFT-004
+Lifting & Material Handling,Hydraulic Pallet Truck,Piece,1,500,500,2500,2,LIFT-005
+Lifting & Material Handling,Material Trolley,Piece,1,150,150,700,5,LIFT-006
+Lifting & Material Handling,Lifting Tripod,Piece,1,300,300,1500,2,LIFT-007
+Power & Electrical,Generator 2 KVA,Piece,1,500,500,3000,2,PWR-001
+Power & Electrical,Generator 5 KVA,Piece,1,900,900,5000,2,PWR-002
+Power & Electrical,Generator 10 KVA,Piece,1,1500,1500,8000,1,PWR-003
+Power & Electrical,Water Pump 1 HP,Piece,1,250,250,1200,4,PWR-004
+Power & Electrical,Water Pump 2 HP,Piece,1,400,400,2000,3,PWR-005
+Power & Electrical,Air Compressor,Piece,1,700,700,3500,2,PWR-006
+Power & Electrical,Welding Machine,Piece,1,350,350,1800,3,PWR-007
+Power & Electrical,Industrial Extension Cable,Piece,1,50,50,250,10,PWR-008
+Earthwork & Excavation,Mini Excavator,Day,1,5000,5000,25000,1,EARTH-001
+Earthwork & Excavation,JCB Backhoe Loader,Day,1,7000,7000,35000,1,EARTH-002
+Earthwork & Excavation,Hydraulic Breaker,Piece,1,2000,2000,10000,1,EARTH-003
+Earthwork & Excavation,Earth Auger,Piece,1,600,600,3000,2,EARTH-004
+Earthwork & Excavation,Hand Soil Compactor,Piece,1,250,250,1000,3,EARTH-005
+Earthwork & Excavation,Concrete Breaker,Piece,1,500,500,2500,3,EARTH-006
+Ladders & Access,Aluminium Ladder 6 Feet,Piece,1,50,50,250,5,ACC-001
+Ladders & Access,Aluminium Ladder 10 Feet,Piece,1,80,80,400,5,ACC-002
+Ladders & Access,Aluminium Ladder 15 Feet,Piece,1,120,120,600,3,ACC-003
+Ladders & Access,Extension Ladder 20 Feet,Piece,1,180,180,900,2,ACC-004
+Ladders & Access,Step Ladder,Piece,1,60,60,300,5,ACC-005
+Ladders & Access,Mobile Scaffolding Tower,Piece,1,500,500,2500,2,ACC-006
+Plumbing & Water Management,Drain Cleaning Machine,Piece,1,500,500,2500,2,PLB-001
+Plumbing & Water Management,Pipe Threading Machine,Piece,1,450,450,2200,2,PLB-002
+Plumbing & Water Management,Submersible Pump,Piece,1,400,400,2000,3,PLB-003
+Plumbing & Water Management,Dewatering Pump,Piece,1,600,600,3000,2,PLB-004
+Plumbing & Water Management,Pressure Washer,Piece,1,350,350,1800,3,PLB-005
+Plumbing & Water Management,Pipe Welding Machine,Piece,1,300,300,1500,2,PLB-006
+Surveying & Measurement,Laser Level Machine,Piece,1,250,250,1500,3,SUR-001
+Surveying & Measurement,Auto Level,Piece,1,300,300,1800,2,SUR-002
+Surveying & Measurement,Total Station,Piece,1,1500,1500,10000,1,SUR-003
+Surveying & Measurement,Laser Distance Meter,Piece,1,150,150,800,4,SUR-004
+Surveying & Measurement,Digital Theodolite,Piece,1,800,800,5000,1,SUR-005
+Safety & Miscellaneous,Safety Barricade,Piece,1,20,20,100,50,SAFE-001
+Safety & Miscellaneous,Safety Net,Piece,1,50,50,250,30,SAFE-002
+Safety & Miscellaneous,Construction Wheelbarrow,Piece,1,80,80,400,8,SAFE-003
+Safety & Miscellaneous,Heavy Duty Extension Board,Piece,1,40,40,200,10,SAFE-004
+Safety & Miscellaneous,Water Tank 500 Litre,Piece,1,150,150,800,2,SAFE-005
+Safety & Miscellaneous,Portable Lighting Tower,Piece,1,1000,1000,6000,1,SAFE-006

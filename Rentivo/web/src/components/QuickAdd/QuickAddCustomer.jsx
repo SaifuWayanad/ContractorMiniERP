@@ -29,12 +29,9 @@ export default function QuickAddCustomer({ isOpen, onClose, onSuccess }) {
       loading={mutation.isPending}
     >
       <form className="space-y-3">
-        <div className="grid grid-cols-2 gap-3">
-          <FormField label="Code" name="code" register={register} error={errors.code} />
-          <FormField label="Name" name="name" register={register} error={errors.name} required />
-        </div>
+        <FormField label="Name" name="name" register={register} error={errors.name} required />
         <FormField label="Contact Person" name="contact_person" register={register} error={errors.contact_person} />
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <FormField label="Phone" name="phone" register={register} error={errors.phone} />
           <FormField label="Email" name="email" type="email" register={register} error={errors.email} />
         </div>

@@ -2,8 +2,8 @@
 
 namespace App\Services;
 
-use App\Models\Transfer;
 use App\Models\RentalPeriod;
+use App\Models\Transfer;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -14,8 +14,12 @@ class TransferService
     public function post(Transfer $transfer, int $postedBy): void
     {
         DB::transaction(function () use ($transfer, $postedBy) {
-            if ($transfer->status !== 'APPROVED') {
-                throw ValidationException::withMessages(['status' => ['Transfer must be APPROVED before posting.']]);
+            if (in_array($transfer->status, ['POSTED', 'CANCELLED'], true)) {
+                throw ValidationException::withMessages(['status' => ["A {$transfer->status} transfer cannot be posted."]]);
+            }
+
+            if ((int) $transfer->from_customer_id !== (int) $transfer->to_customer_id) {
+                throw ValidationException::withMessages(['to_project_id' => ['Transfers are only allowed between projects of the same customer.']]);
             }
 
             if ($transfer->from_project_id === $transfer->to_project_id) {
@@ -23,6 +27,23 @@ class TransferService
             }
 
             foreach ($transfer->transferDetails as $detail) {
+                $openQuantity = (float) RentalPeriod::where('source_dispatch_detail_id', $detail->source_dispatch_detail_id)
+                    ->where('project_id', $transfer->from_project_id)
+                    ->where('status', 'OPEN')
+                    ->lockForUpdate()
+                    ->sum('quantity');
+
+                if ((float) $detail->quantity_transferred > $openQuantity) {
+                    throw ValidationException::withMessages([
+                        'quantity' => [sprintf(
+                            'Cannot transfer %s %s: only %s at the source project.',
+                            rtrim(rtrim(number_format((float) $detail->quantity_transferred, 3, '.', ''), '0'), '.'),
+                            $detail->product->name,
+                            rtrim(rtrim(number_format($openQuantity, 3, '.', ''), '0'), '.'),
+                        )],
+                    ]);
+                }
+
                 $this->inventoryService->decrementBalance(
                     $detail->product_id, 'PROJECT', $transfer->from_project_id, $detail->quantity_transferred
                 );
@@ -91,14 +112,15 @@ class TransferService
                         'closed_at' => now(),
                     ]);
 
-                    // Create new rental period at destination
+                    // Continue the rental at the destination. Transfers are same-customer only, so the
+                    // rental keeps running from the original start date and the eventual return bills every day.
                     RentalPeriod::create([
                         'source_dispatch_detail_id' => $detail->source_dispatch_detail_id,
                         'customer_id' => $transfer->to_customer_id,
                         'project_id' => $transfer->to_project_id,
                         'product_id' => $detail->product_id,
                         'quantity' => $closeQty,
-                        'rental_start_date' => $transfer->transfer_date,
+                        'rental_start_date' => $period->rental_start_date,
                         'minimum_rental_days_snapshot' => $detail->minimum_rental_days_snapshot ?? $period->minimum_rental_days_snapshot,
                         'minimum_rental_amount_snapshot' => $detail->minimum_rental_amount_snapshot ?? $period->minimum_rental_amount_snapshot,
                         'addon_amount_per_day_snapshot' => $detail->addon_amount_per_day_snapshot ?? $period->addon_amount_per_day_snapshot,

@@ -1,11 +1,33 @@
-import { useParams } from 'react-router-dom'
+import { useState } from 'react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import {
+  AlertTriangle, Ban, Building2, CalendarDays, CheckCircle2, ChevronRight, FileText, Lock,
+  MapPin, Pencil, Truck, User, UserRound, Warehouse,
+} from 'lucide-react'
 import { get, post } from '../../services/apiClient'
 import StatusBadge from '../../components/StatusBadge/StatusBadge'
+import Modal from '../../components/Modal/Modal'
+import { Card, InfoRow } from '../../components/DetailCard/DetailCard'
+import { apiErrorMessage, formatDate, formatDateTime, formatNumber, formatRupees } from '../../utils/format'
+
+/** Same formula as RentalCalculationService (INCLUSIVE day count). */
+const estimateLine = (detail, fromDate) => {
+  if (!detail.expected_return_date || !fromDate) return null
+  const days = Math.round((new Date(detail.expected_return_date.slice(0, 10)) - new Date(fromDate.slice(0, 10))) / 86400000) + 1
+  if (days < 1) return null
+  const minDays = Number(detail.minimum_rental_days_snapshot)
+  const minAmount = Number(detail.minimum_rental_amount_snapshot)
+  const perDay = Number(detail.addon_amount_per_day_snapshot)
+  const unitAmount = days <= minDays ? minAmount : minAmount + (days - minDays) * perDay
+  return { days, amount: unitAmount * Number(detail.quantity) }
+}
 
 export default function DispatchDetailPage() {
   const { id } = useParams()
+  const navigate = useNavigate()
   const qc = useQueryClient()
+  const [confirming, setConfirming] = useState(null)
 
   const { data, isLoading } = useQuery({
     queryKey: ['dispatch', id],
@@ -13,69 +35,262 @@ export default function DispatchDetailPage() {
   })
 
   const dispatch = data?.data ?? data
+  const operatorName = dispatch?.operator_name ?? dispatch?.operator?.name
+  const operatorPhone = dispatch?.operator_phone ?? dispatch?.operator?.phone
 
   const actionMutation = useMutation({
     mutationFn: (action) => post(`/dispatches/${id}/${action}`),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['dispatch', id] }),
+    onSuccess: () => {
+      setConfirming(null)
+      qc.invalidateQueries({ queryKey: ['dispatch', id] })
+      qc.invalidateQueries({ queryKey: ['dispatches'] })
+      qc.invalidateQueries({ queryKey: ['dispatch-details-open'] })
+    },
   })
 
-  if (isLoading) return <div className="animate-pulse h-8 w-48 rounded bg-gray-200" />
+  if (isLoading) {
+    return (
+      <div className="space-y-4">
+        <div className="h-8 w-56 animate-pulse rounded bg-gray-200" />
+        <div className="h-24 animate-pulse rounded-xl bg-gray-100" />
+        <div className="h-64 animate-pulse rounded-xl bg-gray-100" />
+      </div>
+    )
+  }
   if (!dispatch) return <p className="text-gray-500">Dispatch not found.</p>
 
-  const canSubmit = dispatch.status === 'DRAFT'
-  const canApprove = dispatch.status === 'SUBMITTED'
-  const canPost = dispatch.status === 'APPROVED'
-  const canCancel = ['DRAFT', 'SUBMITTED'].includes(dispatch.status)
+  const details = dispatch.dispatch_details ?? []
+  const isPosted = dispatch.status === 'POSTED'
+  const isCancelled = dispatch.status === 'CANCELLED'
+  // Older dispatches created under the approval workflow may still be unposted.
+  const needsPosting = !isPosted && !isCancelled
+  const canChange = !isCancelled && !dispatch.lock_reason
+  const estimates = details.map((d) => estimateLine(d, dispatch.dispatch_date))
+  const estimatedTotal = estimates.reduce((sum, e) => sum + (e?.amount ?? 0), 0)
+  const hasAllEstimates = estimates.every(Boolean)
+  const totalQuantity = details.reduce((sum, d) => sum + Number(d.quantity), 0)
+  const minimumCharge = details.reduce((sum, d) => sum + Number(d.quantity) * Number(d.minimum_rental_amount_snapshot), 0)
 
   return (
-    <div className="max-w-3xl">
-      <div className="mb-6 flex items-start justify-between">
+    <div className="mx-auto max-w-6xl">
+      <nav className="mb-4 flex items-center gap-1.5 text-sm text-gray-500">
+        <Link to="/dispatches" className="hover:text-gray-900">Dispatches</Link>
+        <ChevronRight className="h-3.5 w-3.5" />
+        <span className="text-gray-900">{dispatch.dispatch_number}</span>
+      </nav>
+
+      {/* Header */}
+      <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">{dispatch.dispatch_number}</h1>
-          <p className="mt-1 text-sm text-gray-500">Dispatch to {dispatch.project?.name}</p>
+          <div className="flex items-center gap-3">
+            <h1 className="text-2xl font-bold tracking-tight text-gray-900">{dispatch.dispatch_number}</h1>
+            <StatusBadge status={dispatch.status} />
+          </div>
+          <p className="mt-1 text-sm text-gray-500">
+            Dispatch to <span className="font-medium text-gray-700">{dispatch.project?.name}</span> for{' '}
+            <span className="font-medium text-gray-700">{dispatch.customer?.name}</span> · {formatDate(dispatch.dispatch_date)}
+          </p>
         </div>
-        <StatusBadge status={dispatch.status} />
+        <div className="flex flex-shrink-0 items-center gap-2">
+          {canChange && (
+            <button type="button" onClick={() => setConfirming('cancel')} disabled={actionMutation.isPending}
+              className="flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:border-red-300 hover:bg-red-50 hover:text-red-600 disabled:opacity-60">
+              <Ban className="h-4 w-4" /> Cancel Dispatch
+            </button>
+          )}
+          {canChange && (
+            <button type="button" onClick={() => navigate(`/dispatches/${id}/edit`)}
+              className="flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">
+              <Pencil className="h-4 w-4" /> Edit
+            </button>
+          )}
+          {needsPosting && (
+            <button type="button" onClick={() => setConfirming('post')} disabled={actionMutation.isPending}
+              className="flex items-center gap-2 rounded-lg bg-green-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-green-700 disabled:opacity-60">
+              <CheckCircle2 className="h-4 w-4" /> Post Dispatch
+            </button>
+          )}
+        </div>
       </div>
 
-      <div className="mb-6 rounded-xl bg-white p-6 shadow-sm ring-1 ring-gray-200 grid grid-cols-2 gap-4 text-sm">
-        <div><span className="font-medium text-gray-600">Customer:</span> <span className="text-gray-900">{dispatch.customer?.name}</span></div>
-        <div><span className="font-medium text-gray-600">Project:</span> <span className="text-gray-900">{dispatch.project?.name}</span></div>
-        <div><span className="font-medium text-gray-600">Date:</span> <span className="text-gray-900">{dispatch.dispatch_date}</span></div>
-        <div><span className="font-medium text-gray-600">Source Location:</span> <span className="text-gray-900">{dispatch.source_location?.name}</span></div>
+      {actionMutation.error && !confirming && (
+        <div className="mb-4 flex items-start gap-2 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700 ring-1 ring-red-200">
+          <AlertTriangle className="mt-0.5 h-4 w-4 flex-shrink-0" /> {apiErrorMessage(actionMutation.error)}
+        </div>
+      )}
+
+      {/* Status */}
+      <Card className="mb-6" bodyClassName="px-5 py-4">
+        {isCancelled ? (
+          <div className="flex items-center gap-3 text-sm text-red-700">
+            <Ban className="h-5 w-5" /> This dispatch was cancelled. Any stock it moved went back to {dispatch.source_location?.name} and its rental was removed.
+          </div>
+        ) : isPosted ? (
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
+            <span className="flex items-center gap-2 font-medium text-green-700">
+              <CheckCircle2 className="h-5 w-5" /> Dispatched to {dispatch.project?.name}
+            </span>
+            <span className="text-gray-500">
+              Rental running since <span className="font-medium text-gray-700">{formatDate(dispatch.dispatch_date)}</span>
+              {dispatch.posted_by?.name && <> · by {dispatch.posted_by.name}</>}
+              {dispatch.posted_at && <> · {formatDateTime(dispatch.posted_at)}</>}
+            </span>
+            {dispatch.lock_reason && (
+              <span className="flex items-center gap-1.5 text-xs text-amber-700"><Lock className="h-3.5 w-3.5" /> {dispatch.lock_reason}</span>
+            )}
+          </div>
+        ) : (
+          <div className="flex items-center gap-3 text-sm text-amber-700">
+            <AlertTriangle className="h-5 w-5" /> Not dispatched yet. Stock leaves {dispatch.source_location?.name} and the rental starts once you post it.
+          </div>
+        )}
+      </Card>
+
+      <div className="mb-6 grid items-start gap-6 lg:grid-cols-3">
+        {/* Customer & logistics */}
+        <Card title="Details" className="lg:col-span-2">
+          <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
+            <InfoRow icon={UserRound} label="Customer">
+              {dispatch.customer ? <Link to={`/customers/${dispatch.customer.id}/360`} className="font-medium text-primary-600 hover:underline">{dispatch.customer.name}</Link> : '—'}
+            </InfoRow>
+            <InfoRow icon={Building2} label="Project">
+              {dispatch.project ? (
+                <Link to={`/projects/${dispatch.project.id}`} className="font-medium text-primary-600 hover:underline">{dispatch.project.name}</Link>
+              ) : '—'}
+              {dispatch.project?.code && <span className="ml-1.5 text-xs text-gray-400">{dispatch.project.code}</span>}
+              {dispatch.project?.site_address && <div className="mt-0.5 flex items-start gap-1 text-xs text-gray-500"><MapPin className="mt-0.5 h-3 w-3 flex-shrink-0" />{dispatch.project.site_address}</div>}
+            </InfoRow>
+            <InfoRow icon={Warehouse} label="Source Location">{dispatch.source_location?.name ?? '—'}</InfoRow>
+            <InfoRow icon={CalendarDays} label="Dispatch Date">{formatDate(dispatch.dispatch_date)}</InfoRow>
+            <InfoRow icon={Truck} label="Vehicle">
+              {dispatch.vehicle_number ? <span className="font-medium">{dispatch.vehicle_number}</span> : <span className="text-gray-400">Not given</span>}
+            </InfoRow>
+            <InfoRow icon={User} label="Operator">
+              {operatorName || operatorPhone ? (
+                <>
+                  {operatorName && <span className="font-medium">{operatorName}</span>}
+                  {operatorPhone && <div className="text-xs text-gray-500"><a href={`tel:${operatorPhone}`} className="hover:underline">{operatorPhone}</a></div>}
+                </>
+              ) : <span className="text-gray-400">Not given</span>}
+            </InfoRow>
+            {dispatch.remarks && <InfoRow icon={FileText} label="Remarks"><span className="whitespace-pre-line">{dispatch.remarks}</span></InfoRow>}
+          </dl>
+        </Card>
+
+        <Card title="Rental Summary">
+          <dl className="space-y-3 text-sm">
+            <div className="flex justify-between"><dt className="text-gray-500">Lines</dt><dd className="font-medium text-gray-900">{details.length}</dd></div>
+            <div className="flex justify-between"><dt className="text-gray-500">Total quantity</dt><dd className="font-medium tabular-nums text-gray-900">{formatNumber(totalQuantity)}</dd></div>
+            <div className="flex justify-between"><dt className="text-gray-500">Minimum charge</dt><dd className="font-medium tabular-nums text-gray-900">{formatRupees(minimumCharge)}</dd></div>
+            <div className="flex items-baseline justify-between border-t border-gray-100 pt-3">
+              <dt className="text-gray-500">Estimated rental</dt>
+              <dd className="text-lg font-bold tabular-nums text-gray-900">{estimatedTotal > 0 ? formatRupees(estimatedTotal) : '—'}</dd>
+            </div>
+          </dl>
+          <p className="mt-3 text-xs text-gray-400">
+            {hasAllEstimates ? 'Based on expected return dates, excl. tax. ' : 'Some lines have no expected return date. '}
+            Final billing uses actual return dates.
+          </p>
+        </Card>
       </div>
 
-      <div className="mb-6 rounded-xl bg-white shadow-sm ring-1 ring-gray-200 overflow-hidden">
-        <div className="border-b border-gray-200 px-6 py-4"><h3 className="font-semibold text-gray-900">Line Items</h3></div>
-        <table className="w-full text-sm">
-          <thead className="bg-gray-50 border-b border-gray-200">
-            <tr>
-              <th className="px-4 py-3 text-left text-xs font-semibold uppercase text-gray-500">Product</th>
-              <th className="px-4 py-3 text-left text-xs font-semibold uppercase text-gray-500">Qty</th>
-              <th className="px-4 py-3 text-left text-xs font-semibold uppercase text-gray-500">Min Days</th>
-              <th className="px-4 py-3 text-left text-xs font-semibold uppercase text-gray-500">Min Amount</th>
-              <th className="px-4 py-3 text-left text-xs font-semibold uppercase text-gray-500">Add-on/Day</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-gray-100">
-            {(dispatch.details ?? []).map((d) => (
-              <tr key={d.id}>
-                <td className="px-4 py-3">{d.product?.name}</td>
-                <td className="px-4 py-3">{d.quantity} {d.unit_of_measure_snapshot}</td>
-                <td className="px-4 py-3">{d.minimum_rental_days_snapshot}</td>
-                <td className="px-4 py-3">₹{d.minimum_rental_amount_snapshot}</td>
-                <td className="px-4 py-3">₹{d.addon_amount_per_day_snapshot}</td>
+      {/* Line items */}
+      <Card title={`Line Items (${details.length})`} bodyClassName="p-0">
+        <div className="overflow-x-auto">
+          <table className="stack-table w-full text-sm">
+            <thead className="border-b border-gray-100 bg-gray-50/60">
+              <tr className="text-xs font-semibold uppercase tracking-wide text-gray-500">
+                <th className="px-5 py-3 text-left">Product</th>
+                <th className="px-3 py-3 text-right">Qty</th>
+                <th className="px-3 py-3 text-right whitespace-nowrap">Min Days</th>
+                <th className="px-3 py-3 text-right whitespace-nowrap">Min Rate</th>
+                <th className="px-3 py-3 text-right whitespace-nowrap">Per Day</th>
+                <th className="px-3 py-3 text-left whitespace-nowrap">Exp. Return</th>
+                <th className="px-5 py-3 text-right whitespace-nowrap">Est. Amount</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+            </thead>
+            <tbody className="divide-y divide-gray-100">
+              {details.length === 0 && (
+                <tr><td colSpan={7} className="px-5 py-10 text-center text-sm text-gray-400">No line items</td></tr>
+              )}
+              {details.map((d, index) => {
+                const estimate = estimates[index]
+                return (
+                  <tr key={d.id} className="hover:bg-gray-50/50">
+                    <td className="px-5 py-3">
+                      <div className="font-medium text-gray-900">{d.product?.name}</div>
+                      <div className="text-xs text-gray-400">
+                        {d.product?.code}
+                        {d.pricing_scenario && <span className="ml-1.5 rounded bg-primary-50 px-1.5 py-0.5 font-medium text-primary-700">{d.pricing_scenario.name}</span>}
+                      </div>
+                    </td>
+                    <td className="px-3 py-3 text-right tabular-nums whitespace-nowrap">
+                      <span className="font-medium text-gray-900">{formatNumber(d.quantity)}</span>{' '}
+                      <span className="text-gray-400">{d.unit_of_measure_snapshot}</span>
+                    </td>
+                    <td className="px-3 py-3 text-right tabular-nums text-gray-700">{formatNumber(d.minimum_rental_days_snapshot)}</td>
+                    <td className="px-3 py-3 text-right tabular-nums text-gray-700">{formatRupees(d.minimum_rental_amount_snapshot)}</td>
+                    <td className="px-3 py-3 text-right tabular-nums text-gray-700">{formatRupees(d.addon_amount_per_day_snapshot)}</td>
+                    <td className="px-3 py-3 whitespace-nowrap text-gray-700">{d.expected_return_date ? formatDate(d.expected_return_date) : <span className="text-gray-300">—</span>}</td>
+                    <td className="px-5 py-3 text-right tabular-nums">
+                      {estimate ? (
+                        <>
+                          <div className="font-medium text-gray-900">{formatRupees(estimate.amount)}</div>
+                          <div className="text-xs text-gray-400">{estimate.days} day{estimate.days === 1 ? '' : 's'}</div>
+                        </>
+                      ) : <span className="text-gray-300">—</span>}
+                    </td>
+                  </tr>
+                )
+              })}
+            </tbody>
+            {details.length > 0 && (
+              <tfoot className="border-t border-gray-200 bg-gray-50/60">
+                <tr>
+                  <td className="px-5 py-3 text-xs font-semibold uppercase tracking-wide text-gray-500">Total</td>
+                  <td className="px-3 py-3 text-right font-semibold tabular-nums text-gray-900">{formatNumber(totalQuantity)}</td>
+                  <td colSpan={4} />
+                  <td className="px-5 py-3 text-right font-semibold tabular-nums text-gray-900">{estimatedTotal > 0 ? formatRupees(estimatedTotal) : '—'}</td>
+                </tr>
+              </tfoot>
+            )}
+          </table>
+        </div>
+      </Card>
 
-      <div className="flex items-center gap-3">
-        {canSubmit && <button onClick={() => actionMutation.mutate('submit')} disabled={actionMutation.isPending} className="rounded-lg bg-yellow-600 px-4 py-2 text-sm font-semibold text-white hover:bg-yellow-700 disabled:opacity-60">Submit</button>}
-        {canApprove && <button onClick={() => actionMutation.mutate('approve')} disabled={actionMutation.isPending} className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-60">Approve</button>}
-        {canPost && <button onClick={() => actionMutation.mutate('post')} disabled={actionMutation.isPending} className="rounded-lg bg-green-600 px-4 py-2 text-sm font-semibold text-white hover:bg-green-700 disabled:opacity-60">Post</button>}
-        {canCancel && <button onClick={() => actionMutation.mutate('cancel')} disabled={actionMutation.isPending} className="rounded-lg border border-red-300 px-4 py-2 text-sm font-medium text-red-600 hover:bg-red-50 disabled:opacity-60">Cancel</button>}
-      </div>
+      <Modal
+        isOpen={confirming === 'post'}
+        onClose={() => { setConfirming(null); actionMutation.reset() }}
+        title="Post this dispatch?"
+        confirmLabel="Post Dispatch"
+        onConfirm={() => actionMutation.mutate('post')}
+        loading={actionMutation.isPending}
+      >
+        <div className="space-y-3 text-sm text-gray-600">
+          <p>Posting will:</p>
+          <ul className="list-disc space-y-1 pl-5">
+            <li>Move <span className="font-medium text-gray-900">{formatNumber(totalQuantity)} items</span> from {dispatch.source_location?.name} to {dispatch.project?.name}</li>
+            <li>Start rental charges from <span className="font-medium text-gray-900">{formatDate(dispatch.dispatch_date)}</span></li>
+          </ul>
+          {actionMutation.error && <p className="rounded-lg bg-red-50 px-3 py-2 text-red-700 ring-1 ring-red-200">{apiErrorMessage(actionMutation.error)}</p>}
+        </div>
+      </Modal>
+
+      <Modal
+        isOpen={confirming === 'cancel'}
+        onClose={() => { setConfirming(null); actionMutation.reset() }}
+        title="Cancel this dispatch?"
+        confirmLabel="Cancel Dispatch"
+        confirmVariant="danger"
+        onConfirm={() => actionMutation.mutate('cancel')}
+        loading={actionMutation.isPending}
+      >
+        <p className="text-sm text-gray-600">
+          <span className="font-medium text-gray-900">{dispatch.dispatch_number}</span> will be cancelled.
+          {isPosted && <> Its {formatNumber(totalQuantity)} items go back to {dispatch.source_location?.name} and the rental is removed.</>}
+        </p>
+        {actionMutation.error && <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 ring-1 ring-red-200">{apiErrorMessage(actionMutation.error)}</p>}
+      </Modal>
     </div>
   )
 }

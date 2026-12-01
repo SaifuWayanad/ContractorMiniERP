@@ -38,9 +38,9 @@ export default function DataTable({
   return (
     <div className="overflow-hidden rounded-xl bg-white shadow-sm ring-1 ring-gray-200">
       {/* Table header */}
-      <div className="flex items-center justify-between gap-4 border-b border-gray-200 px-4 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-200 px-4 py-3">
         {onSearch ? (
-          <div className="relative max-w-xs flex-1">
+          <div className="relative w-full flex-1 sm:max-w-xs">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
             <input
               type="text"
@@ -56,7 +56,7 @@ export default function DataTable({
 
       {/* Table */}
       <div className="overflow-x-auto">
-        <table className="w-full text-sm">
+        <table className="stack-table w-full text-sm">
           <thead>
             <tr className="border-b border-gray-200 bg-gray-50">
               {columns.map((col) => (

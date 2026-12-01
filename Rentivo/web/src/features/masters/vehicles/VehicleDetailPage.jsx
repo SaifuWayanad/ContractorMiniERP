@@ -15,7 +15,7 @@ function DetailField({ label, value }) {
   )
 }
 
-const STATUS_CYCLE = { ACTIVE: 'INACTIVE', INACTIVE: 'MAINTENANCE', MAINTENANCE: 'ACTIVE' }
+const STATUS_CYCLE = { ACTIVE: 'INACTIVE', INACTIVE: 'ACTIVE' }
 
 export default function VehicleDetailPage() {
   const { id } = useParams()
@@ -51,7 +51,7 @@ export default function VehicleDetailPage() {
         <ChevronRight className="h-3.5 w-3.5" />
         <span className="text-gray-900">{v.registration_number}</span>
       </nav>
-      <div className="mb-6 flex items-start justify-between">
+      <div className="mb-6 flex items-start justify-between flex-wrap gap-3">
         <div>
           <h1 className="text-2xl font-bold text-gray-900">{v.registration_number}</h1>
           <p className="mt-1 text-sm text-gray-500">{v.make_model}</p>
@@ -70,7 +70,7 @@ export default function VehicleDetailPage() {
         </div>
       </div>
       <div className="rounded-xl bg-white p-6 shadow-sm ring-1 ring-gray-200">
-        <dl className="grid grid-cols-2 gap-6">
+        <dl className="grid grid-cols-1 sm:grid-cols-2 gap-6">
           <DetailField label="Registration Number" value={v.registration_number} />
           <div>
             <dt className="text-xs font-medium uppercase tracking-wide text-gray-400">Status</dt>

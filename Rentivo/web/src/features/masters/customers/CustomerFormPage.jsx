@@ -6,6 +6,7 @@ import { z } from 'zod'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { ChevronRight, Save } from 'lucide-react'
 import { get, post, put } from '../../../services/apiClient'
+import { nullsToEmpty } from '../../../utils/formValues'
 import FormField from '../../../components/Form/FormField'
 
 const schema = z.object({
@@ -41,12 +42,12 @@ export default function CustomerFormPage() {
   })
 
   useEffect(() => {
-    if (existing) reset({ ...(existing.data ?? existing) })
+    if (existing) reset(nullsToEmpty(existing.data ?? existing))
   }, [existing, reset])
 
   const mutation = useMutation({
     mutationFn: (payload) => isEdit ? put(`/customers/${id}`, payload) : post('/customers', payload),
-    onSuccess: (res) => { qc.invalidateQueries({ queryKey: ['customers'] }); navigate(`/masters/customers/${(res.data ?? res).id}`) },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['customers'] }); navigate('/masters/customers') },
   })
 
   if (isEdit && isLoading) return <div className="animate-pulse h-8 w-48 rounded bg-gray-200" />
@@ -64,8 +65,8 @@ export default function CustomerFormPage() {
         <div className="rounded-xl bg-white p-6 shadow-sm ring-1 ring-gray-200">
           <h2 className="mb-4 text-sm font-semibold text-gray-700">Basic Information</h2>
           <div className="space-y-4">
-            <FormField label="Code" name="code" register={register} error={errors.code} />
-            <div className="grid grid-cols-2 gap-4">
+            <FormField label="Code" name="code" register={register} error={errors.code} readOnly tabIndex={-1} placeholder="Auto-generated" />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <FormField label="Name" name="name" register={register} error={errors.name} required />
               <FormField label="Legal Name" name="legal_name" register={register} error={errors.legal_name} />
             </div>
@@ -75,13 +76,13 @@ export default function CustomerFormPage() {
         <div className="rounded-xl bg-white p-6 shadow-sm ring-1 ring-gray-200">
           <h2 className="mb-4 text-sm font-semibold text-gray-700">Contact</h2>
           <div className="space-y-4">
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <FormField label="Contact Person" name="contact_person" register={register} error={errors.contact_person} />
               <FormField label="Phone" name="phone" register={register} error={errors.phone} />
             </div>
             <FormField label="Email" name="email" type="email" register={register} error={errors.email} />
             <FormField label="Billing Address" name="billing_address" type="textarea" register={register} error={errors.billing_address} />
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <FormField label="Pincode" name="pincode" register={register} error={errors.pincode} />
               <FormField label="Area" name="area" register={register} error={errors.area} />
             </div>
@@ -90,7 +91,7 @@ export default function CustomerFormPage() {
 
         <div className="rounded-xl bg-white p-6 shadow-sm ring-1 ring-gray-200">
           <h2 className="mb-4 text-sm font-semibold text-gray-700">Financial</h2>
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <FormField label="Tax Number" name="tax_number" register={register} error={errors.tax_number} />
             <FormField label="Credit Limit (₹)" name="credit_limit" type="number" register={register} error={errors.credit_limit} />
             <FormField label="Payment Terms" name="payment_terms" register={register} error={errors.payment_terms} />

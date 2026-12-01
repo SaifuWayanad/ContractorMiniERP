@@ -1,29 +1,32 @@
 <?php
 
-use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\CategoryController;
-use App\Http\Controllers\Api\V1\ProductController;
 use App\Http\Controllers\Api\V1\CustomerController;
-use App\Http\Controllers\Api\V1\LocationController;
-use App\Http\Controllers\Api\V1\VehicleController;
-use App\Http\Controllers\Api\V1\OperatorController;
-use App\Http\Controllers\Api\V1\ProjectController;
-use App\Http\Controllers\Api\V1\TaxRateController;
-use App\Http\Controllers\Api\V1\InventoryOpeningController;
-use App\Http\Controllers\Api\V1\InventoryBalanceController;
-use App\Http\Controllers\Api\V1\DispatchController;
-use App\Http\Controllers\Api\V1\ReturnController;
-use App\Http\Controllers\Api\V1\TransferController;
-use App\Http\Controllers\Api\V1\LossController;
-use App\Http\Controllers\Api\V1\DamageController;
-use App\Http\Controllers\Api\V1\InvoiceController;
-use App\Http\Controllers\Api\V1\PaymentController;
 use App\Http\Controllers\Api\V1\CustomerReportController;
-use App\Http\Controllers\Api\V1\ProjectClosureController;
-use App\Http\Controllers\Api\V1\ReportController;
+use App\Http\Controllers\Api\V1\DamageController;
 use App\Http\Controllers\Api\V1\DashboardController;
+use App\Http\Controllers\Api\V1\DispatchController;
+use App\Http\Controllers\Api\V1\InventoryBalanceController;
+use App\Http\Controllers\Api\V1\InventoryOpeningController;
+use App\Http\Controllers\Api\V1\InvoiceController;
+use App\Http\Controllers\Api\V1\LocationController;
+use App\Http\Controllers\Api\V1\LossController;
+use App\Http\Controllers\Api\V1\OperatorController;
+use App\Http\Controllers\Api\V1\PaymentController;
+use App\Http\Controllers\Api\V1\PricingScenarioController;
+use App\Http\Controllers\Api\V1\ProductController;
+use App\Http\Controllers\Api\V1\ProductInsightController;
+use App\Http\Controllers\Api\V1\ProjectClosureController;
+use App\Http\Controllers\Api\V1\ProjectController;
+use App\Http\Controllers\Api\V1\ReportController;
+use App\Http\Controllers\Api\V1\ReturnController;
+use App\Http\Controllers\Api\V1\SettingsController;
+use App\Http\Controllers\Api\V1\TaxRateController;
+use App\Http\Controllers\Api\V1\TransferController;
 use App\Http\Controllers\Api\V1\UserController;
+use App\Http\Controllers\Api\V1\VehicleController;
+use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function () {
 
@@ -40,12 +43,20 @@ Route::prefix('v1')->group(function () {
         // Dashboard
         Route::get('dashboard/stats', [DashboardController::class, 'stats']);
 
-        // Users
-        Route::apiResource('users', UserController::class);
+        // Settings
+        Route::put('settings/account', [SettingsController::class, 'updateAccount']);
+        Route::get('settings/company', [SettingsController::class, 'company']);
+        Route::middleware('role:Administrator')->group(function () {
+            Route::put('settings/company', [SettingsController::class, 'updateCompany']);
+            Route::get('settings/roles', [SettingsController::class, 'roles']);
+            Route::apiResource('users', UserController::class);
+        });
 
         // Masters
         Route::apiResource('categories', CategoryController::class);
+        Route::get('products/{product}/insights', [ProductInsightController::class, 'show']);
         Route::apiResource('products', ProductController::class);
+        Route::apiResource('pricing-scenarios', PricingScenarioController::class)->only(['index', 'store', 'update']);
         Route::apiResource('customers', CustomerController::class);
         Route::apiResource('locations', LocationController::class);
         Route::apiResource('vehicles', VehicleController::class);
@@ -61,6 +72,7 @@ Route::prefix('v1')->group(function () {
         Route::get('inventory/movements', [InventoryBalanceController::class, 'movements']);
 
         // Dispatches
+        Route::get('dispatch-details', [DispatchController::class, 'returnableDetails']);
         Route::apiResource('dispatches', DispatchController::class);
         Route::post('dispatches/{dispatch}/submit', [DispatchController::class, 'submit']);
         Route::post('dispatches/{dispatch}/approve', [DispatchController::class, 'approve']);
@@ -68,6 +80,7 @@ Route::prefix('v1')->group(function () {
         Route::post('dispatches/{dispatch}/cancel', [DispatchController::class, 'cancel']);
 
         // Returns
+        Route::post('returns/quote', [ReturnController::class, 'quote']);
         Route::apiResource('returns', ReturnController::class);
         Route::post('returns/{return}/submit', [ReturnController::class, 'submit']);
         Route::post('returns/{return}/approve', [ReturnController::class, 'approve']);
@@ -89,10 +102,8 @@ Route::prefix('v1')->group(function () {
         Route::post('losses/{loss}/cancel', [LossController::class, 'cancel']);
 
         // Damages
+        Route::post('damages/quote', [DamageController::class, 'quote']);
         Route::apiResource('damages', DamageController::class);
-        Route::post('damages/{damage}/submit', [DamageController::class, 'submit']);
-        Route::post('damages/{damage}/approve', [DamageController::class, 'approve']);
-        Route::post('damages/{damage}/post', [DamageController::class, 'post']);
 
         // Billing
         Route::get('billing/uninvoiced-returns', [InvoiceController::class, 'uninvoicedReturns']);
@@ -117,6 +128,7 @@ Route::prefix('v1')->group(function () {
         Route::get('projects/{project}/outstanding', [ProjectClosureController::class, 'outstanding']);
         Route::get('projects/{project}/transactions', [ProjectClosureController::class, 'transactions']);
         Route::post('projects/{project}/closure/initiate', [ProjectClosureController::class, 'initiate']);
+        Route::post('projects/{project}/closure/close', [ProjectClosureController::class, 'close']);
         Route::get('projects/{project}/closure/reconciliation', [ProjectClosureController::class, 'reconciliation']);
         Route::post('projects/{project}/closure/preview', [ProjectClosureController::class, 'preview']);
         Route::post('projects/{project}/closure/approve', [ProjectClosureController::class, 'approve']);
@@ -129,7 +141,6 @@ Route::prefix('v1')->group(function () {
         Route::get('reports/item-movement', [ReportController::class, 'itemMovement']);
         Route::get('reports/available-inventory', [ReportController::class, 'availableInventory']);
         Route::get('reports/inventory-by-location', [ReportController::class, 'inventoryByLocation']);
-        Route::get('reports/uninvoiced-returns', [ReportController::class, 'uninvoicedReturns']);
         Route::get('reports/invoice-register', [ReportController::class, 'invoiceRegister']);
         Route::get('reports/customer-financial-outstanding', [ReportController::class, 'customerFinancialOutstanding']);
         Route::get('reports/lost-equipment', [ReportController::class, 'lostEquipment']);

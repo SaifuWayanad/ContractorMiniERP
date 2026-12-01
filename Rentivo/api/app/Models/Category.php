@@ -2,12 +2,19 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\GeneratesCode;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Category extends Model
 {
+    use GeneratesCode;
+
+    protected static string $codeModule = 'CATEGORY_CODE';
+
+    protected static string $codePrefix = 'CAT-';
+
     protected $fillable = [
         'code',
         'name',
