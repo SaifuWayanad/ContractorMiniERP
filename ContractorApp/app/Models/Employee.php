@@ -30,6 +30,12 @@ class Employee extends Model
         return $this->hasMany(Attendance::class);
     }
 
+    /** Expenses paid by this employee on behalf of the company */
+    public function paidExpenses(): HasMany
+    {
+        return $this->hasMany(Expense::class, 'paid_by_employee_id');
+    }
+
     /** @return HasMany<SalaryPayment, $this> */
     public function salaryPayments(): HasMany
     {

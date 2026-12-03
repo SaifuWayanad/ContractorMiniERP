@@ -63,11 +63,7 @@
 
 @if ($expenses->isEmpty())
     <div class="card">
-        <x-empty-state icon="bi-receipt" title="No expenses yet" message="Record expenses to track project costs.">
-            @can('create', App\Models\Expense::class)
-                <a href="{{ route('expenses.create') }}" class="btn btn-primary btn-sm">Add Expense</a>
-            @endcan
-        </x-empty-state>
+        <x-empty-state icon="bi-receipt" title="No expenses yet" message="Record expenses to track project costs." />
     </div>
 @else
     <x-table-card :paginator="$expenses">
@@ -90,6 +86,13 @@
                             @if ($expense->payment_method)
                                 <div class="cell-sub">{{ $expense->payment_method }}</div>
                             @endif
+                            @if($expense->isPaidByEmployee())
+                                <div class="mt-1">
+                                    <span class="badge {{ $expense->reimbursement_status?->badgeClass() ?? 'badge-soft-secondary' }}">
+                                        <i class="bi bi-person me-1"></i>{{ $expense->reimbursement_status?->label() ?? 'Pending' }}
+                                    </span>
+                                </div>
+                            @endif
                         </td>
                         <td class="d-none d-md-table-cell">{{ $expense->project?->name ?? '—' }}</td>
                         <td class="d-none d-lg-table-cell">{{ $expense->category ?? '—' }}</td>
@@ -101,6 +104,22 @@
                                 <ul class="dropdown-menu dropdown-menu-end">
                                     @can('update', $expense)
                                         <li><a class="dropdown-item" href="{{ route('expenses.edit', $expense) }}"><i class="bi bi-pencil me-2"></i>Edit</a></li>
+                                        @if($expense->isPaidByEmployee() && $expense->reimbursement_status?->value === 'pending')
+                                            <li>
+                                                <form method="post" action="{{ route('expenses.reimburse', $expense) }}">
+                                                    @csrf @method('PATCH')
+                                                    <input type="hidden" name="reimbursement_status" value="approved">
+                                                    <button type="submit" class="dropdown-item"><i class="bi bi-check-circle me-2 text-success"></i>Approve Reimbursement</button>
+                                                </form>
+                                            </li>
+                                            <li>
+                                                <form method="post" action="{{ route('expenses.reimburse', $expense) }}">
+                                                    @csrf @method('PATCH')
+                                                    <input type="hidden" name="reimbursement_status" value="rejected">
+                                                    <button type="submit" class="dropdown-item"><i class="bi bi-x-circle me-2 text-danger"></i>Reject Reimbursement</button>
+                                                </form>
+                                            </li>
+                                        @endif
                                     @endcan
                                     @can('delete', $expense)
                                         <li><hr class="dropdown-divider" /></li>

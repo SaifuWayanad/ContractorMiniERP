@@ -2,15 +2,18 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\ReimbursementStatus;
 use App\Enums\SalaryPaymentStatus;
 use App\Http\Requests\SalaryPaymentRequest;
+use App\Models\Attendance;
 use App\Models\Employee;
-use App\Models\SalaryPayment;
 use App\Models\Expense;
+use App\Models\SalaryPayment;
 use App\Models\SalaryPaymentMethod;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 class SalaryPaymentController extends Controller
@@ -147,6 +150,64 @@ class SalaryPaymentController extends Controller
         return back()->with('toast', "Saved {$saved} salary payment(s).");
     }
 
+    public function calculate(Request $request): View
+    {
+        $this->authorize('create', SalaryPayment::class);
+
+        $employeeId  = $request->integer('employee_id') ?: null;
+        $periodStart = $request->string('period_start')->value() ?: null;
+        $periodEnd   = $request->string('period_end')->value() ?: null;
+
+        $employees = Employee::where('status', 'active')->orderBy('name')->pluck('name', 'id');
+        $employee  = $employeeId ? Employee::find($employeeId) : null;
+
+        $attendanceSummary  = null;
+        $pendingExpenses    = collect();
+        $suggestedAmount    = null;
+
+        if ($employee && $periodStart && $periodEnd) {
+            // Count attendance in period
+            $attendanceRows = Attendance::where('employee_id', $employee->id)
+                ->whereBetween('date', [$periodStart, $periodEnd])
+                ->get();
+
+            $present  = $attendanceRows->filter(fn ($r) => $r->morning_status?->value === 'present')->count();
+            $halfDay  = $attendanceRows->filter(fn ($r) => $r->morning_status?->value === 'half_day')->count();
+            $absent   = $attendanceRows->filter(fn ($r) => $r->morning_status?->value === 'absent')->count();
+            $leave    = $attendanceRows->filter(fn ($r) => $r->morning_status?->value === 'leave')->count();
+            $totalDays = \Carbon\Carbon::parse($periodStart)->diffInDays(\Carbon\Carbon::parse($periodEnd)) + 1;
+
+            $attendanceSummary = compact('present', 'halfDay', 'absent', 'leave', 'totalDays');
+
+            // Pending approved reimbursements
+            $pendingExpenses = Expense::where('paid_by_employee_id', $employee->id)
+                ->where('reimbursement_status', ReimbursementStatus::Approved->value)
+                ->whereNull('reimbursed_in_salary_payment_id')
+                ->get();
+
+            // Suggest salary based on type
+            if ($employee->salary_type === 'daily' && $employee->salary_amount > 0) {
+                $payableDays = $present + ($halfDay * 0.5);
+                $suggestedAmount = round($payableDays * $employee->salary_amount, 2);
+            } elseif ($employee->salary_amount > 0) {
+                $suggestedAmount = $employee->salary_amount;
+            }
+        }
+
+        return view('salary-payments.calculate', [
+            'employees'          => $employees,
+            'employee'           => $employee,
+            'periodStart'        => $periodStart,
+            'periodEnd'          => $periodEnd,
+            'attendanceSummary'  => $attendanceSummary,
+            'pendingExpenses'    => $pendingExpenses,
+            'suggestedAmount'    => $suggestedAmount,
+            'paymentMethods'     => SalaryPaymentMethod::orderBy('name')->pluck('name'),
+            'statuses'           => SalaryPaymentStatus::options(),
+            'months'             => array_combine(range(1, 12), ['January','February','March','April','May','June','July','August','September','October','November','December']),
+        ]);
+    }
+
     public function create(Request $request): View
     {
         $this->authorize('create', SalaryPayment::class);
@@ -164,7 +225,22 @@ class SalaryPaymentController extends Controller
     {
         $this->authorize('create', SalaryPayment::class);
 
-        SalaryPayment::create($request->validated());
+        $data = $request->validated();
+        $expenseIds = $data['reimburse_expense_ids'] ?? [];
+        unset($data['reimburse_expense_ids']);
+
+        DB::transaction(function () use ($data, $expenseIds) {
+            $payment = SalaryPayment::create($data);
+
+            if (! empty($expenseIds)) {
+                Expense::whereIn('id', $expenseIds)
+                    ->where('paid_by_employee_id', $payment->employee_id)
+                    ->update([
+                        'reimbursement_status'           => ReimbursementStatus::Paid->value,
+                        'reimbursed_in_salary_payment_id' => $payment->id,
+                    ]);
+            }
+        });
 
         return to_route('salary-payments.index')->with('toast', 'Salary payment recorded.');
     }

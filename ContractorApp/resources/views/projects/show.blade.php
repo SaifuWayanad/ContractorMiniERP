@@ -11,7 +11,7 @@
     <div>
         <nav aria-label="breadcrumb">
             <ol class="breadcrumb mb-1 small">
-                <li class="breadcrumb-item"><a href="{{ route('projects.index') }}">Projects</a></li>
+                <li class="breadcrumb-item"><a href="{{ $backRoute ?? route('projects.index') }}">{{ $backLabel ?? 'Projects' }}</a></li>
                 <li class="breadcrumb-item active">{{ $project->project_number }}</li>
             </ol>
         </nav>
@@ -76,14 +76,7 @@
     @can('viewAny', App\Models\Expense::class)
     <li class="nav-item" role="presentation">
         <a class="nav-link" data-bs-toggle="tab" href="#expenses" role="tab">
-            Expenses <span class="badge bg-secondary ms-1">{{ $expenses->count() + $works->filter(fn($w) => $w->amount !== null)->count() }}</span>
-        </a>
-    </li>
-    @endcan
-    @can('viewAny', App\Models\ProjectPayment::class)
-    <li class="nav-item" role="presentation">
-        <a class="nav-link" data-bs-toggle="tab" href="#payments" role="tab">
-            Collections <span class="badge bg-secondary ms-1">{{ $payments->count() }}</span>
+            Expenses <span class="badge bg-secondary ms-1">{{ $expenses->count() }}</span>
         </a>
     </li>
     @endcan
@@ -213,6 +206,12 @@
             <div>
                 <div class="text-muted small fw-semibold">Expected End</div>
                 <div>{{ $project->expected_end_date->format('d M Y') }}</div>
+            </div>
+            @endif
+            @if ($project->actual_end_date)
+            <div>
+                <div class="text-muted small fw-semibold">Completed Date</div>
+                <div class="text-success fw-semibold">{{ $project->actual_end_date->format('d M Y') }}</div>
             </div>
             @endif
             @if ($project->client->phone)
@@ -403,7 +402,7 @@
                 </a>
             @endcan
         </div>
-        @if ($expenses->isEmpty() && $works->filter(fn($w) => $w->amount !== null)->isEmpty())
+        @if ($expenses->isEmpty())
             <div class="empty-state"><i class="bi bi-receipt d-block"></i><p>No expenses yet.</p></div>
         @else
             <div class="table-responsive">
@@ -427,64 +426,6 @@
                             <td class="text-center">
                                 @can('update', $expense)
                                     <a href="{{ route('expenses.edit', [$expense, 'from' => 'project']) }}" class="btn-action" title="Edit"><i class="bi bi-pencil"></i></a>
-                                @endcan
-                            </td>
-                        </tr>
-                        @endforeach
-                        @foreach ($works->filter(fn($w) => $w->payments->isNotEmpty()) as $work)
-                            @foreach ($work->payments as $wp)
-                            <tr>
-                                <td class="text-nowrap">{{ $work->created_at->format('d M Y') }}</td>
-                                <td>{{ $work->title }} <span class="badge bg-secondary ms-1">Work</span></td>
-                                <td class="d-none d-md-table-cell">Work</td>
-                                <td class="d-none d-md-table-cell">{{ $wp->payment_method ?? '—' }}</td>
-                                <td class="text-end fw-semibold">₹{{ number_format((float)$wp->amount, 2) }}</td>
-                                <td class="text-center">
-                                    @can('update', $work)
-                                        <a href="{{ route('works.edit', [$work, 'from' => 'project']) }}" class="btn-action" title="Edit"><i class="bi bi-pencil"></i></a>
-                                    @endcan
-                                </td>
-                            </tr>
-                            @endforeach
-                        @endforeach
-                    </tbody>
-                </table>
-            </div>
-        @endif
-    </div>
-    @endcan
-
-    {{-- ── PAYMENTS TAB ── --}}
-    @can('viewAny', App\Models\ProjectPayment::class)
-    <div class="tab-pane fade" id="payments" role="tabpanel">
-        <div class="p-3 border-bottom d-flex justify-content-between align-items-center">
-            <h6 class="mb-0">Collections — Total: <strong class="text-success">₹{{ number_format($financials['payments_total'], 2) }}</strong></h6>
-            @can('create', App\Models\ProjectPayment::class)
-                <a href="{{ route('payments.create', ['project_id' => $project->id, 'from' => 'project']) }}" class="btn btn-sm btn-primary">
-                    <i class="bi bi-plus-circle me-1"></i>Record Collection
-                </a>
-            @endcan
-        </div>
-        @if ($payments->isEmpty())
-            <div class="empty-state"><i class="bi bi-credit-card d-block"></i><p>No payments yet.</p></div>
-        @else
-            <div class="table-responsive">
-                <table class="table table-hover mb-0">
-                    <thead><tr>
-                        <th>Date</th>
-                        <th class="d-none d-md-table-cell">Method</th>
-                        <th class="text-end fw-semibold text-success">Amount</th>
-                        <th class="text-center"></th>
-                    </tr></thead>
-                    <tbody>
-                        @foreach ($payments as $payment)
-                        <tr>
-                            <td class="text-nowrap">{{ $payment->payment_date?->format('d M Y') ?? '—' }}</td>
-                            <td class="d-none d-md-table-cell">{{ $payment->payment_method ?? '—' }}</td>
-                            <td class="text-end fw-semibold text-success">₹{{ number_format((float)$payment->amount_received, 2) }}</td>
-                            <td class="text-center">
-                                @can('update', $payment)
-                                    <a href="{{ route('payments.edit', [$payment, 'from' => 'project']) }}" class="btn-action" title="Edit"><i class="bi bi-pencil"></i></a>
                                 @endcan
                             </td>
                         </tr>
@@ -599,6 +540,7 @@
         </div>
     </div>
     @endcan
+
 
 </div>{{-- end tab-content --}}
 @endsection

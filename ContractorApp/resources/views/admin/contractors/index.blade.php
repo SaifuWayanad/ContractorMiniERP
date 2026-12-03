@@ -13,11 +13,7 @@
 
 @if ($contractors->isEmpty())
     <div class="card">
-        <x-empty-state icon="bi-briefcase" title="No contractors yet" message="Add your first contractor to get started.">
-            @can('create', App\Models\Contractor::class)
-                <a href="{{ route('admin.contractors.create') }}" class="btn btn-primary btn-sm">Add Contractor</a>
-            @endcan
-        </x-empty-state>
+        <x-empty-state icon="bi-briefcase" title="No contractors yet" message="Add your first contractor to get started." />
     </div>
 @else
     <x-table-card :paginator="$contractors">

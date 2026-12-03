@@ -44,7 +44,7 @@ class WorkController extends Controller
         $today = today();
 
         $works = Work::query()
-            ->with(['project:id,name', 'assignee:id,name'])
+            ->with(['project:id,name,location,client_id', 'project.client:id,name', 'assignee:id,name'])
             ->when($filters['search'] !== '', fn (Builder $query) => $query->search($filters['search']))
             ->when($filters['client_id'], fn (Builder $query, int $cid) => $query->where('client_id', $cid))
             ->when($filters['project_id'], fn (Builder $query, int $projectId) => $query->where('project_id', $projectId))

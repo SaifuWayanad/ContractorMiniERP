@@ -16,11 +16,7 @@
 
 @if ($projects->isEmpty())
     <div class="card">
-        <x-empty-state icon="bi-building" title="Create a project first" message="Payments are linked to a project. Create an open project first.">
-            @can('create', App\Models\Project::class)
-                <a href="{{ route('projects.create') }}" class="btn btn-primary btn-sm">Create Project</a>
-            @endcan
-        </x-empty-state>
+        <x-empty-state icon="bi-building" title="Create a project first" message="Payments are linked to a project. Create an open project first." />
     </div>
 @else
     <form method="post" action="{{ route('payments.store') }}">

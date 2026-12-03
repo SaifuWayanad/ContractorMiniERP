@@ -13,11 +13,7 @@
 
 @if ($locations->isEmpty())
     <div class="card">
-        <x-empty-state icon="bi-geo-alt" title="No locations found" message="You haven't added any project locations yet.">
-            @can('create', App\Models\ProjectLocation::class)
-                <a href="{{ route('locations.create') }}" class="btn btn-primary btn-sm">Add Location</a>
-            @endcan
-        </x-empty-state>
+        <x-empty-state icon="bi-geo-alt" title="No locations found" message="You haven't added any project locations yet." />
     </div>
 @else
     <x-table-card :paginator="$locations">

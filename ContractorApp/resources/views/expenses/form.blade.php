@@ -58,6 +58,38 @@
                 </div>
             </div>
 
+            @php $isPaidByEmp = old('paid_by_employee_id', $expense->paid_by_employee_id ?? null); @endphp
+            <div class="col-md-3">
+                <label class="form-label fw-semibold d-block">Paid By Employee</label>
+                <div class="form-check form-switch mt-1">
+                    <input class="form-check-input" type="checkbox" role="switch"
+                        id="paidByEmpToggle" {{ $isPaidByEmp ? 'checked' : '' }}>
+                    <label class="form-check-label text-muted small" for="paidByEmpToggle">Employee paid on behalf</label>
+                </div>
+            </div>
+
+            <div class="col-md-6" id="paidByEmpRow" style="{{ $isPaidByEmp ? '' : 'display:none' }}">
+                <label class="form-label fw-semibold">Employee Who Paid <span class="text-danger">*</span></label>
+                <div class="cs-wrapper" id="paidByEmpWrapper">
+                    <div class="cs-trigger">
+                        <span class="cs-value {{ $isPaidByEmp ? '' : 'cs-placeholder' }}">
+                            {{ $isPaidByEmp ? ($employees[$isPaidByEmp] ?? 'Select employee…') : 'Select employee…' }}
+                        </span>
+                        <i class="bi bi-chevron-down cs-arrow"></i>
+                    </div>
+                    <div class="cs-panel">
+                        <div class="cs-search-wrap"><i class="bi bi-search"></i><input type="text" class="cs-search" placeholder="Search…"></div>
+                        <div class="cs-list">
+                            @foreach($employees as $eid => $ename)
+                                <div class="cs-item" data-value="{{ $eid }}">{{ $ename }}</div>
+                            @endforeach
+                        </div>
+                    </div>
+                    <input type="hidden" name="paid_by_employee_id" id="paidByEmpInput" value="{{ old('paid_by_employee_id', $expense->paid_by_employee_id) }}">
+                </div>
+                @error('paid_by_employee_id')<div class="text-danger small mt-1">{{ $message }}</div>@enderror
+            </div>
+
             <x-form.input name="amount" label="Amount (₹)" type="number" step="0.01" min="0" :value="$expense->amount" :required="true" col="col-md-3" />
 
             {{-- Payment Method CS-dropdown --}}
@@ -139,6 +171,24 @@
 @push('scripts')
 <script>
 (function () {
+    // ── Paid by Employee toggle ──
+    var paidByToggle = document.getElementById('paidByEmpToggle');
+    var paidByRow    = document.getElementById('paidByEmpRow');
+    var paidByInput  = document.getElementById('paidByEmpInput');
+    var paidByCs     = new CustomSelect('paidByEmpWrapper');
+    var origPaidBySel = paidByCs._select.bind(paidByCs);
+    paidByCs._select = function(v, l) { origPaidBySel(v, l); paidByInput.value = v; };
+
+    paidByToggle.addEventListener('change', function () {
+        if (this.checked) {
+            paidByRow.style.display = '';
+        } else {
+            paidByRow.style.display = 'none';
+            paidByInput.value = '';
+            paidByCs._reset();
+        }
+    });
+
     // ── Category ──
     var catCs    = new CustomSelect('{{ $catWrapperId }}');
     var catInput = document.getElementById('catHiddenInput');

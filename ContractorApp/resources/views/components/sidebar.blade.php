@@ -22,35 +22,37 @@
         }
     }
 
-    $sections = $user->isAdmin()
-        ? [
-            null => [
-                ['Dashboard', 'bi-speedometer2', 'admin.dashboard', 'admin.dashboard', 'dashboard.view'],
-            ],
-            'Management' => [
-                ['Contractors', 'bi-briefcase', 'admin.contractors.index', 'admin.contractors.*', 'contractors.view'],
-                ['Clients', 'bi-person-vcard', 'admin.clients.index', 'admin.clients.*', 'clients.view'],
-                ['Projects', 'bi-building', 'admin.projects.index', 'admin.projects.*', 'projects.view'],
-                ['Locations', 'bi-geo-alt', 'admin.locations.index', 'admin.locations.*', 'locations.view'],
-                ['Works', 'bi-list-check', 'admin.works.index', 'admin.works.*', 'works.view'],
-            ],
-            'Access Control' => [
-                ['Users', 'bi-people', 'admin.users.index', 'admin.users.*', 'users.view'],
-                ['Roles', 'bi-shield-lock', 'admin.roles.index', 'admin.roles.*', 'roles.view'],
-                ['Permissions', 'bi-key', 'admin.permissions.index', 'admin.permissions.*', 'roles.view'],
-            ],
-            'System' => [
-                ['Notifications', 'bi-bell', 'admin.notifications.index', 'admin.notifications.*', 'notifications.view'],
-                ['Activity', 'bi-clock-history', 'admin.activity.index', 'admin.activity.*', 'activity.view'],
-                ['Settings', 'bi-gear', 'admin.settings.edit', 'admin.settings.*', 'settings.view'],
-            ],
-        ]
-        : ($isEmployeePortal ? $employeePortalSections : [
+    $adminSections = [
+        null => [
+            ['Dashboard', 'bi-speedometer2', 'admin.dashboard', 'admin.dashboard', 'dashboard.view'],
+        ],
+        'Management' => [
+            ['Contractors', 'bi-briefcase', 'admin.contractors.index', 'admin.contractors.*', 'contractors.view'],
+            ['Clients', 'bi-person-vcard', 'admin.clients.index', 'admin.clients.*', 'clients.view'],
+            ['Projects', 'bi-building', 'admin.projects.index', 'admin.projects.*', 'projects.view'],
+            ['Locations', 'bi-geo-alt', 'admin.locations.index', 'admin.locations.*', 'locations.view'],
+            ['Works', 'bi-list-check', 'admin.works.index', 'admin.works.*', 'works.view'],
+        ],
+        'Access Control' => [
+            ['Users', 'bi-people', 'admin.users.index', 'admin.users.*', 'users.view'],
+            ['Roles', 'bi-shield-lock', 'admin.roles.index', 'admin.roles.*', 'roles.view'],
+            ['Permissions', 'bi-key', 'admin.permissions.index', 'admin.permissions.*', 'roles.view'],
+        ],
+        'System' => [
+            ['Notifications', 'bi-bell', 'admin.notifications.index', 'admin.notifications.*', 'notifications.view'],
+            ['Activity', 'bi-clock-history', 'admin.activity.index', 'admin.activity.*', 'activity.view'],
+            ['Settings', 'bi-gear', 'admin.settings.edit', 'admin.settings.*', 'settings.view'],
+        ],
+    ];
+
+    $contractorSections = [
             'MAIN' => [
                 ['Dashboard', 'bi-speedometer2', 'dashboard', 'dashboard', 'dashboard.view'],
             ],
             'WORK' => [
                 ['Projects', 'bi-building', 'projects.index', 'projects.index|projects.create|projects.show|projects.edit', 'projects.view'],
+                ['Office Projects', 'bi-building-fill', 'office-projects.index', 'office-projects.*', 'office_projects.view'],
+                ['Site Projects', 'bi-cone-striped', 'site-projects.index', 'site-projects.*', 'site_projects.view'],
                 ['Customers', 'bi-person-vcard', 'clients.index', 'clients.*', 'clients.view'],
                 ['Works', 'bi-list-check', 'works.index', 'works.*', 'works.view'],
             ],
@@ -71,6 +73,11 @@
                 ['Salary Payments', 'bi-cash-coin', 'salary-payments.index', 'salary-payments.*', 'salary_payments.view'],
                 ['Portal Settings', 'bi-toggles', 'employee-portal-settings.edit', 'employee-portal-settings.*', 'employees.view'],
             ],
+            'SITE WORKERS' => [
+                ['Site Workers', 'bi-person-hard-hat', 'site-workers.index', 'site-workers.*', 'site_workers.view'],
+                ['SW Attendance', 'bi-calendar2-check', 'site-worker-attendances.index', 'site-worker-attendances.*', 'site_workers.view'],
+                ['SW Payments', 'bi-currency-rupee', 'site-worker-payments.index', 'site-worker-payments.*', 'site_workers.view'],
+            ],
             'REPORTS' => [
                 ['Project-wise', 'bi-bar-chart-line', 'reports.outstanding', 'reports.outstanding', 'reports.view'],
                 ['Customer-wise', 'bi-people', 'reports.customer-outstanding', 'reports.customer-outstanding', 'reports.view'],
@@ -78,8 +85,16 @@
                 ['Expenses', 'bi-graph-down-arrow', 'reports.expenses', 'reports.expenses', 'reports.view'],
                 ['Attendance', 'bi-person-check', 'reports.employees', 'reports.employees', 'reports.view'],
                 ['Performance', 'bi-trophy', 'reports.employee-performance', 'reports.employee-performance', 'reports.view'],
+                ['Site Workers', 'bi-person-hard-hat', 'reports.site-workers', 'reports.site-workers', 'reports.view'],
+                ['Reimbursements', 'bi-arrow-return-left', 'reports.reimbursements', 'reports.reimbursements', 'reports.view'],
             ],
-        ]);
+    ];
+
+    $sections = $user->isSuperAdmin()
+        ? array_merge($adminSections, $contractorSections)
+        : ($user->isAdmin()
+            ? $adminSections
+            : ($isEmployeePortal ? $employeePortalSections : $contractorSections));
 @endphp
 
 <aside class="sidebar" id="sidebar" aria-label="Main navigation">

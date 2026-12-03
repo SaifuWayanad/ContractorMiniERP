@@ -29,6 +29,9 @@ use App\Http\Controllers\PurchaseController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\SalaryPaymentController;
 use App\Http\Controllers\SalaryPaymentMethodController;
+use App\Http\Controllers\SiteWorkerController;
+use App\Http\Controllers\SiteWorkerAttendanceController;
+use App\Http\Controllers\SiteWorkerPaymentController;
 use App\Http\Controllers\VisitController;
 use App\Http\Controllers\WorkTypeController;
 use App\Http\Controllers\ProfileController;
@@ -80,6 +83,13 @@ Route::middleware(['auth', 'active'])->group(function (): void {
         Route::resource('clients', ClientController::class);
         Route::post('clients/quick', [ClientController::class, 'quickStore'])->name('clients.quick');
         Route::resource('projects', ProjectController::class);
+        // Category-scoped project sections (share show/edit/update/destroy with projects.*)
+        Route::get('office-projects', [ProjectController::class, 'index'])->name('office-projects.index');
+        Route::get('office-projects/create', [ProjectController::class, 'create'])->name('office-projects.create');
+        Route::post('office-projects', [ProjectController::class, 'store'])->name('office-projects.store');
+        Route::get('site-projects', [ProjectController::class, 'index'])->name('site-projects.index');
+        Route::get('site-projects/create', [ProjectController::class, 'create'])->name('site-projects.create');
+        Route::post('site-projects', [ProjectController::class, 'store'])->name('site-projects.store');
         Route::patch('projects/{project}/status', ProjectStatusController::class)->name('projects.status');
         Route::patch('projects/{project}/meeting', [ProjectController::class, 'updateMeeting'])->name('projects.meeting');
         Route::post('projects/{project}/meetings', [ProjectMeetingController::class, 'store'])->name('projects.meetings.store');
@@ -103,6 +113,7 @@ Route::middleware(['auth', 'active'])->group(function (): void {
         Route::put('purchases/{purchase}/update-batch', [PurchaseController::class, 'updateBatch'])->name('purchases.updateBatch');
         Route::resource('purchases', PurchaseController::class);
         Route::resource('expenses', ExpenseController::class)->except('show');
+        Route::patch('expenses/{expense}/reimburse', [ExpenseController::class, 'updateReimbursement'])->name('expenses.reimburse');
         Route::resource('payments', ProjectPaymentController::class)->except('show');
 
         Route::get('reports/outstanding', [ReportController::class, 'outstanding'])->name('reports.outstanding');
@@ -111,6 +122,8 @@ Route::middleware(['auth', 'active'])->group(function (): void {
         Route::get('reports/expenses', [ReportController::class, 'expenses'])->name('reports.expenses');
         Route::get('reports/employees', [ReportController::class, 'employees'])->name('reports.employees');
         Route::get('reports/employee-performance', [ReportController::class, 'employeePerformance'])->name('reports.employee-performance');
+        Route::get('reports/site-workers', [ReportController::class, 'siteWorkers'])->name('reports.site-workers');
+        Route::get('reports/reimbursements', [ReportController::class, 'reimbursements'])->name('reports.reimbursements');
 
         Route::resource('employees', EmployeeController::class);
         Route::patch('employees/{employee}/status', [EmployeeController::class, 'updateStatus'])->name('employees.update-status');
@@ -125,6 +138,7 @@ Route::middleware(['auth', 'active'])->group(function (): void {
         Route::delete('attendance/{attendance}', [AttendanceController::class, 'destroy'])->name('attendance.destroy');
         Route::get('salary-payments/bulk', [SalaryPaymentController::class, 'bulk'])->name('salary-payments.bulk');
         Route::post('salary-payments/bulk', [SalaryPaymentController::class, 'saveBulk'])->name('salary-payments.bulk.save');
+        Route::get('salary-payments/calculate', [SalaryPaymentController::class, 'calculate'])->name('salary-payments.calculate');
         Route::resource('salary-payments', SalaryPaymentController::class)->except('show');
         Route::post('salary-payment-methods/quick', [SalaryPaymentMethodController::class, 'quickStore'])->name('salary-payment-methods.quick');
 
@@ -139,6 +153,24 @@ Route::middleware(['auth', 'active'])->group(function (): void {
         Route::delete('works/{work}/workers/{worker}', [WorkWorkerController::class, 'destroy'])->name('works.workers.destroy');
 
         Route::resource('visits', VisitController::class)->except('show');
+
+        // ── Site Workers ──
+        Route::resource('site-workers', SiteWorkerController::class)->except('show');
+        Route::get('projects/{project}/site-workers/create', [SiteWorkerController::class, 'create'])->name('projects.site-workers.create');
+
+        // ── Site Worker Attendance ──
+        Route::get('site-worker-attendances', [SiteWorkerAttendanceController::class, 'index'])->name('site-worker-attendances.index');
+        Route::get('projects/{project}/site-worker-attendances/mark', [SiteWorkerAttendanceController::class, 'mark'])->name('site-worker-attendances.mark');
+        Route::post('projects/{project}/site-worker-attendances', [SiteWorkerAttendanceController::class, 'store'])->name('site-worker-attendances.store');
+        Route::put('site-worker-attendances/{siteWorkerAttendance}', [SiteWorkerAttendanceController::class, 'update'])->name('site-worker-attendances.update');
+        Route::delete('site-worker-attendances/{siteWorkerAttendance}', [SiteWorkerAttendanceController::class, 'destroy'])->name('site-worker-attendances.destroy');
+
+        // ── Site Worker Payments ──
+        Route::get('site-worker-payments', [SiteWorkerPaymentController::class, 'index'])->name('site-worker-payments.index');
+        Route::get('projects/{project}/site-worker-payments/generate', [SiteWorkerPaymentController::class, 'generate'])->name('site-worker-payments.generate');
+        Route::post('projects/{project}/site-worker-payments', [SiteWorkerPaymentController::class, 'store'])->name('site-worker-payments.store');
+        Route::patch('site-worker-payments/{siteWorkerPayment}/mark-paid', [SiteWorkerPaymentController::class, 'markPaid'])->name('site-worker-payments.mark-paid');
+        Route::delete('site-worker-payments/{siteWorkerPayment}', [SiteWorkerPaymentController::class, 'destroy'])->name('site-worker-payments.destroy');
 
         Route::get('work-types', [WorkTypeController::class, 'index'])->name('work-types.index');
         Route::post('work-types', [WorkTypeController::class, 'store'])->name('work-types.store');

@@ -73,11 +73,7 @@
 
 @if ($purchases->isEmpty())
     <div class="card">
-        <x-empty-state icon="bi-cart3" title="No purchases yet" message="Record purchases to track material costs per project.">
-            @can('create', App\Models\Purchase::class)
-                <a href="{{ route('purchases.create') }}" class="btn btn-primary btn-sm">Record Purchase</a>
-            @endcan
-        </x-empty-state>
+        <x-empty-state icon="bi-cart3" title="No purchases yet" message="Record purchases to track material costs per project." />
     </div>
 @else
     <x-table-card :paginator="$purchases">

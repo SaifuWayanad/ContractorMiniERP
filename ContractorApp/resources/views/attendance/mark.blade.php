@@ -21,11 +21,7 @@
 
 @if($employees->isEmpty())
     <div class="card">
-        <x-empty-state icon="bi-people" title="No active employees" message="Add employees first to mark attendance.">
-            @can('create', App\Models\Employee::class)
-                <a href="{{ route('employees.create') }}" class="btn btn-primary btn-sm">Add Employee</a>
-            @endcan
-        </x-empty-state>
+        <x-empty-state icon="bi-people" title="No active employees" message="Add employees first to mark attendance." />
     </div>
 @else
 <form method="post" action="{{ route('attendance.save-mark') }}">

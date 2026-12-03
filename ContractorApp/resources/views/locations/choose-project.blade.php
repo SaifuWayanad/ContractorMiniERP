@@ -13,11 +13,7 @@
 <div class="card form-card" style="max-width: 560px">
     <div class="card-body">
         @if ($projects->isEmpty())
-            <x-empty-state icon="bi-building" title="No open projects" message="Create a project first, then add its site locations." class="py-2">
-                @can('create', App\Models\Project::class)
-                    <a href="{{ route('projects.create') }}" class="btn btn-primary btn-sm">Create Project</a>
-                @endcan
-            </x-empty-state>
+            <x-empty-state icon="bi-building" title="No open projects" message="Create a project first, then add its site locations." class="py-2" />
         @else
             <form method="get" action="{{ route('locations.create') }}">
                 <div class="row g-3">
