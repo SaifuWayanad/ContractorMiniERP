@@ -16,12 +16,16 @@ class ReturnDetail extends Model
         'quantity_returned',
         'condition',
         'remarks',
+        'amount_received',
+        'final_amount',
     ];
 
     protected function casts(): array
     {
         return [
             'quantity_returned' => 'decimal:3',
+            'amount_received' => 'decimal:2',
+            'final_amount' => 'decimal:2',
         ];
     }
 
@@ -50,6 +54,7 @@ class ReturnDetail extends Model
         return Attribute::make(
             get: function (): float {
                 $invoiced = $this->invoiceAllocations()->sum('quantity_invoiced');
+
                 return (float) $this->quantity_returned - (float) $invoiced;
             }
         );

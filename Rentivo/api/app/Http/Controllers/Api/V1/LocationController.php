@@ -23,7 +23,7 @@ class LocationController extends Controller
     public function store(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'code' => ['required', 'string', 'max:50', 'unique:locations'],
+            'code' => ['nullable', 'string', 'max:50', 'unique:locations'],
             'name' => ['required', 'string', 'max:255'],
             'location_type' => ['required', 'in:WAREHOUSE,STORE,OTHER'],
             'address' => ['nullable', 'string'],
@@ -46,7 +46,7 @@ class LocationController extends Controller
     public function update(Request $request, Location $location): JsonResponse
     {
         $validated = $request->validate([
-            'code' => ['sometimes', 'string', 'max:50', 'unique:locations,code,' . $location->id],
+            'code' => ['sometimes', 'string', 'max:50', 'unique:locations,code,'.$location->id],
             'name' => ['sometimes', 'string', 'max:255'],
             'location_type' => ['sometimes', 'in:WAREHOUSE,STORE,OTHER'],
             'address' => ['nullable', 'string'],

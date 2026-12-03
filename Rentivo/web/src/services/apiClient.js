@@ -1,12 +1,27 @@
 import axios from 'axios'
 
+const TOKEN_KEY = 'auth_token'
+
+/** The token lives in localStorage when "Remember me" is ticked, otherwise only for this browser session. */
+export const tokenStore = {
+  get: () => localStorage.getItem(TOKEN_KEY) ?? sessionStorage.getItem(TOKEN_KEY),
+  set: (token, remember = true) => {
+    tokenStore.clear()
+    ;(remember ? localStorage : sessionStorage).setItem(TOKEN_KEY, token)
+  },
+  clear: () => {
+    localStorage.removeItem(TOKEN_KEY)
+    sessionStorage.removeItem(TOKEN_KEY)
+  },
+}
+
 const api = axios.create({
-  baseURL: 'http://localhost:8000/api/v1',
+  baseURL: import.meta.env.VITE_API_URL ?? 'http://localhost:8000/api/v1',
   headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
 })
 
 api.interceptors.request.use((config) => {
-  const token = localStorage.getItem('auth_token')
+  const token = tokenStore.get()
   if (token) {
     config.headers.Authorization = `Bearer ${token}`
   }
@@ -17,7 +32,7 @@ api.interceptors.response.use(
   (response) => response,
   (error) => {
     if (error.response?.status === 401) {
-      localStorage.removeItem('auth_token')
+      tokenStore.clear()
       window.location.href = '/login'
     }
     return Promise.reject(error)

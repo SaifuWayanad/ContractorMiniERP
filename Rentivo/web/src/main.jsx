@@ -5,6 +5,9 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { AuthProvider } from './contexts/AuthContext'
 import { router } from './router/index'
 import './index.css'
+import { startStackTableLabels } from './utils/stackTables'
+
+startStackTableLabels()
 
 const queryClient = new QueryClient({
   defaultOptions: {

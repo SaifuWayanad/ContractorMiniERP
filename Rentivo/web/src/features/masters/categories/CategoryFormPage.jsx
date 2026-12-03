@@ -38,10 +38,9 @@ export default function CategoryFormPage() {
 
   const mutation = useMutation({
     mutationFn: (payload) => isEdit ? put(`/categories/${id}`, payload) : post('/categories', payload),
-    onSuccess: (res) => {
+    onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['categories'] })
-      const saved = res.data ?? res
-      navigate(`/masters/categories/${saved.id}`)
+      navigate('/masters/categories')
     },
   })
 
@@ -61,8 +60,8 @@ export default function CategoryFormPage() {
 
       <div className="rounded-xl bg-white p-6 shadow-sm ring-1 ring-gray-200">
         <form className="space-y-4">
-          <div className="grid grid-cols-2 gap-4">
-            <FormField label="Code" name="code" register={register} error={errors.code} />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <FormField label="Code" name="code" register={register} error={errors.code} readOnly tabIndex={-1} placeholder="Auto-generated" />
             <FormField label="Name" name="name" register={register} error={errors.name} required />
           </div>
           <FormField label="Description" name="description" type="textarea" register={register} error={errors.description} />

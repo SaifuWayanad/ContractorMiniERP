@@ -6,6 +6,7 @@ import { z } from 'zod'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { ChevronRight, Save } from 'lucide-react'
 import { get, post, put } from '../../../services/apiClient'
+import { nullsToEmpty } from '../../../utils/formValues'
 import FormField from '../../../components/Form/FormField'
 import CustomSelect from '../../../components/Form/CustomSelect'
 
@@ -14,7 +15,7 @@ const schema = z.object({
   vehicle_type: z.string().optional(),
   make_model: z.string().optional(),
   capacity: z.string().optional(),
-  status: z.enum(['ACTIVE', 'INACTIVE', 'MAINTENANCE']).default('ACTIVE'),
+  status: z.enum(['ACTIVE', 'INACTIVE']).default('ACTIVE'),
   notes: z.string().optional(),
   is_active: z.boolean().default(true),
 })
@@ -37,12 +38,12 @@ export default function VehicleFormPage() {
   })
 
   useEffect(() => {
-    if (existing) reset({ ...(existing.data ?? existing) })
+    if (existing) reset(nullsToEmpty(existing.data ?? existing))
   }, [existing, reset])
 
   const mutation = useMutation({
     mutationFn: (payload) => isEdit ? put(`/vehicles/${id}`, payload) : post('/vehicles', payload),
-    onSuccess: (res) => { qc.invalidateQueries({ queryKey: ['vehicles'] }); navigate(`/masters/vehicles/${(res.data ?? res).id}`) },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['vehicles'] }); navigate('/masters/vehicles') },
   })
 
   if (isEdit && isLoading) return <div className="animate-pulse h-8 w-48 rounded bg-gray-200" />
@@ -58,14 +59,14 @@ export default function VehicleFormPage() {
       <div className="rounded-xl bg-white p-6 shadow-sm ring-1 ring-gray-200">
         <form className="space-y-4">
           <FormField label="Registration Number" name="registration_number" register={register} error={errors.registration_number} required />
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <FormField label="Vehicle Type" name="vehicle_type" register={register} error={errors.vehicle_type} />
             <FormField label="Make / Model" name="make_model" register={register} error={errors.make_model} />
           </div>
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <FormField label="Capacity" name="capacity" register={register} error={errors.capacity} />
             <CustomSelect label="Status" name="status"
-              options={[{ value: 'ACTIVE', label: 'Active' }, { value: 'INACTIVE', label: 'Inactive' }, { value: 'MAINTENANCE', label: 'Maintenance' }]}
+              options={[{ value: 'ACTIVE', label: 'Active' }, { value: 'INACTIVE', label: 'Inactive' }]}
               register={register} setValue={setValue} watch={watch} />
           </div>
           <FormField label="Notes" name="notes" type="textarea" register={register} error={errors.notes} />

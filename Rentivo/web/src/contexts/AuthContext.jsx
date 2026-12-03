@@ -1,11 +1,11 @@
 import { createContext, useContext, useEffect, useState } from 'react'
-import api from '../services/apiClient'
+import api, { tokenStore } from '../services/apiClient'
 
 const AuthContext = createContext(null)
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null)
-  const [token, setToken] = useState(() => localStorage.getItem('auth_token'))
+  const [token, setToken] = useState(() => tokenStore.get())
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
@@ -13,7 +13,7 @@ export function AuthProvider({ children }) {
       api.get('/auth/me')
         .then((r) => setUser(r.data.data ?? r.data))
         .catch(() => {
-          localStorage.removeItem('auth_token')
+          tokenStore.clear()
           setToken(null)
         })
         .finally(() => setLoading(false))
@@ -22,13 +22,18 @@ export function AuthProvider({ children }) {
     }
   }, [])
 
-  const login = async (email, password) => {
+  const login = async (email, password, remember = true) => {
     const r = await api.post('/auth/login', { email, password })
     const data = r.data.data ?? r.data
-    localStorage.setItem('auth_token', data.token)
+    tokenStore.set(data.token, remember)
     setToken(data.token)
     setUser(data.user)
     return data
+  }
+
+  const refreshUser = async () => {
+    const r = await api.get('/auth/me')
+    setUser(r.data.data ?? r.data)
   }
 
   const logout = async () => {
@@ -37,14 +42,14 @@ export function AuthProvider({ children }) {
     } catch {
       // proceed even if server rejects
     } finally {
-      localStorage.removeItem('auth_token')
+      tokenStore.clear()
       setToken(null)
       setUser(null)
     }
   }
 
   return (
-    <AuthContext.Provider value={{ user, token, login, logout, loading }}>
+    <AuthContext.Provider value={{ user, token, login, logout, loading, refreshUser }}>
       {children}
     </AuthContext.Provider>
   )

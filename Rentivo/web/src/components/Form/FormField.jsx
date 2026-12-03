@@ -1,6 +1,6 @@
 import { cn } from '../../utils/cn'
 
-const baseInput = 'w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500 disabled:bg-gray-50 disabled:text-gray-500'
+const baseInput = 'w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500 disabled:bg-gray-50 disabled:text-gray-500 read-only:cursor-default read-only:bg-gray-50 read-only:text-gray-500 read-only:focus:border-gray-300 read-only:focus:ring-0'
 
 export default function FormField({
   label,

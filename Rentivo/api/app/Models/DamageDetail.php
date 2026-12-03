@@ -14,6 +14,8 @@ class DamageDetail extends Model
         'quantity',
         'damage_description',
         'estimated_repair_cost',
+        'rental_amount',
+        'damage_amount',
         'disposition',
         'remarks',
     ];
@@ -23,6 +25,8 @@ class DamageDetail extends Model
         return [
             'quantity' => 'decimal:3',
             'estimated_repair_cost' => 'decimal:2',
+            'rental_amount' => 'decimal:2',
+            'damage_amount' => 'decimal:2',
         ];
     }
 

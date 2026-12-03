@@ -6,6 +6,7 @@ import { z } from 'zod'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { ChevronRight, Save } from 'lucide-react'
 import { get, post, put } from '../../../services/apiClient'
+import { nullsToEmpty } from '../../../utils/formValues'
 import FormField from '../../../components/Form/FormField'
 import CustomSelect from '../../../components/Form/CustomSelect'
 
@@ -46,16 +47,15 @@ export default function LocationFormPage() {
   useEffect(() => {
     if (existing) {
       const loc = existing.data ?? existing
-      reset({ ...loc })
+      reset(nullsToEmpty(loc))
     }
   }, [existing, reset])
 
   const mutation = useMutation({
     mutationFn: (payload) => isEdit ? put(`/locations/${id}`, payload) : post('/locations', payload),
-    onSuccess: (res) => {
+    onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['locations'] })
-      const saved = res.data ?? res
-      navigate(`/masters/locations/${saved.id}`)
+      navigate('/masters/locations')
     },
   })
 
@@ -73,13 +73,13 @@ export default function LocationFormPage() {
 
       <div className="rounded-xl bg-white p-6 shadow-sm ring-1 ring-gray-200">
         <form className="space-y-4">
-          <div className="grid grid-cols-2 gap-4">
-            <FormField label="Code" name="code" register={register} error={errors.code} />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <FormField label="Code" name="code" register={register} error={errors.code} readOnly tabIndex={-1} placeholder="Auto-generated" />
             <FormField label="Name" name="name" register={register} error={errors.name} required />
           </div>
           <CustomSelect label="Type" name="location_type" options={TYPE_OPTIONS} register={register} setValue={setValue} watch={watch} />
           <FormField label="Address" name="address" type="textarea" register={register} error={errors.address} />
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <FormField label="Contact Person" name="contact_person" register={register} error={errors.contact_person} />
             <FormField label="Phone" name="phone" register={register} error={errors.phone} />
           </div>

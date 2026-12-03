@@ -11,6 +11,7 @@ class DispatchDetail extends Model
     protected $fillable = [
         'dispatch_id',
         'product_id',
+        'pricing_scenario_id',
         'quantity',
         'minimum_rental_days_snapshot',
         'minimum_rental_amount_snapshot',
@@ -42,6 +43,11 @@ class DispatchDetail extends Model
     public function product(): BelongsTo
     {
         return $this->belongsTo(Product::class);
+    }
+
+    public function pricingScenario(): BelongsTo
+    {
+        return $this->belongsTo(PricingScenario::class);
     }
 
     public function returnDetails(): HasMany

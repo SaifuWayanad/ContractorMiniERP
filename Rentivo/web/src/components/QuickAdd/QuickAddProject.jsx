@@ -5,11 +5,16 @@ import Modal from '../Modal/Modal'
 import FormField from '../Form/FormField'
 import CustomSelect from '../Form/CustomSelect'
 
-export default function QuickAddProject({ isOpen, onClose, onSuccess }) {
+/**
+ * @param {string|number} [customerId]   Pre-selects and locks the customer (e.g. from a dispatch form).
+ */
+export default function QuickAddProject({ isOpen, onClose, onSuccess, customerId }) {
   const qc = useQueryClient()
-  const { register, handleSubmit, reset, setValue, watch, formState: { errors } } = useForm({
-    defaultValues: { status: 'DRAFT' },
-  })
+  const defaults = {
+    customer_id: customerId ? String(customerId) : '',
+    start_date: new Date().toISOString().slice(0, 10),
+  }
+  const { register, handleSubmit, reset, setValue, watch, formState: { errors } } = useForm({ defaultValues: defaults })
 
   const { data: customersData } = useQuery({
     queryKey: ['customers-all'],
@@ -21,13 +26,16 @@ export default function QuickAddProject({ isOpen, onClose, onSuccess }) {
     mutationFn: (data) => post('/projects', data),
     onSuccess: (res) => {
       qc.invalidateQueries({ queryKey: ['projects-all'] })
+      qc.invalidateQueries({ queryKey: ['projects'] })
       onSuccess(res)
-      reset()
+      reset(defaults)
     },
   })
 
-  const handleClose = () => { reset(); mutation.reset(); onClose() }
+  const handleClose = () => { reset(defaults); mutation.reset(); onClose() }
   const customers = customersData?.data ?? []
+  const fieldErrors = mutation.error?.response?.data?.errors ?? {}
+  const serverError = (field) => (fieldErrors[field] ? { message: fieldErrors[field][0] } : undefined)
 
   return (
     <Modal
@@ -43,15 +51,16 @@ export default function QuickAddProject({ isOpen, onClose, onSuccess }) {
         <CustomSelect
           label="Customer" name="customer_id" required
           options={customers.map((c) => ({ value: c.id, label: c.name }))}
-          register={register} setValue={setValue} watch={watch}
-          error={errors.customer_id}
+          register={(n) => register(n, { required: 'Required' })} setValue={setValue} watch={watch}
+          error={errors.customer_id ?? serverError('customer_id')}
+          disabled={!!customerId}
         />
-        <div className="grid grid-cols-2 gap-3">
-          <FormField label="Code" name="code" register={register} error={errors.code} />
-          <FormField label="Name" name="name" register={register} error={errors.name} required />
+        <FormField label="Name" name="name" register={(n) => register(n, { required: 'Required' })} error={errors.name ?? serverError('name')} required />
+        <FormField label="Site Address" name="site_address" register={register} error={serverError('site_address')} />
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <FormField label="Start Date" name="start_date" type="date" register={(n) => register(n, { required: 'Required' })} error={errors.start_date ?? serverError('start_date')} required />
         </div>
-        <FormField label="Start Date" name="start_date" type="date" register={register} error={errors.start_date} required />
-        {mutation.error && (
+        {mutation.error && !Object.keys(fieldErrors).length && (
           <p className="text-sm text-red-600">{mutation.error.response?.data?.message ?? 'Save failed'}</p>
         )}
       </form>

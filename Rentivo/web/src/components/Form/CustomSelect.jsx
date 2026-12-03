@@ -1,6 +1,10 @@
-import { useState, useRef, useEffect } from 'react'
+import { useState, useRef, useEffect, useLayoutEffect } from 'react'
+import { createPortal } from 'react-dom'
 import { ChevronDown, Search, Plus, Check } from 'lucide-react'
 import { cn } from '../../utils/cn'
+
+const PANEL_MAX_HEIGHT = 320
+const PANEL_GAP = 4
 
 export default function CustomSelect({
   label,
@@ -19,7 +23,10 @@ export default function CustomSelect({
   const [open, setOpen] = useState(false)
   const [search, setSearch] = useState('')
   const [quickAddOpen, setQuickAddOpen] = useState(false)
+  const [panelStyle, setPanelStyle] = useState(null)
   const containerRef = useRef(null)
+  const triggerRef = useRef(null)
+  const panelRef = useRef(null)
   const searchRef = useRef(null)
 
   const currentValue = watch?.(name) ?? ''
@@ -33,9 +40,47 @@ export default function CustomSelect({
     if (open) searchRef.current?.focus()
   }, [open])
 
+  // A required field with only one possible choice is filled in automatically;
+  // the user can still open the list and change it.
+  const onlyOption = options.length === 1 ? String(options[0].value) : null
+  useEffect(() => {
+    if (required && !disabled && onlyOption && !currentValue) {
+      setValue?.(name, onlyOption, { shouldValidate: true })
+    }
+  }, [required, disabled, onlyOption, currentValue, name, setValue])
+
+  // The panel is portalled to <body> with fixed positioning so cards with
+  // overflow-hidden (line-item tables, modals) can't clip it.
+  useLayoutEffect(() => {
+    if (!open) return undefined
+    const updatePosition = () => {
+      const rect = triggerRef.current?.getBoundingClientRect()
+      if (!rect) return
+      const spaceBelow = window.innerHeight - rect.bottom
+      const openUpward = spaceBelow < PANEL_MAX_HEIGHT && rect.top > spaceBelow
+      setPanelStyle({
+        position: 'fixed',
+        left: rect.left,
+        width: Math.max(rect.width, 192),
+        ...(openUpward
+          ? { bottom: window.innerHeight - rect.top + PANEL_GAP }
+          : { top: rect.bottom + PANEL_GAP }),
+      })
+    }
+    updatePosition()
+    window.addEventListener('resize', updatePosition)
+    window.addEventListener('scroll', updatePosition, true)
+    return () => {
+      window.removeEventListener('resize', updatePosition)
+      window.removeEventListener('scroll', updatePosition, true)
+    }
+  }, [open])
+
   useEffect(() => {
     const handleClickOutside = (e) => {
-      if (containerRef.current && !containerRef.current.contains(e.target)) {
+      const inTrigger = containerRef.current?.contains(e.target)
+      const inPanel = panelRef.current?.contains(e.target)
+      if (!inTrigger && !inPanel) {
         setOpen(false)
         setSearch('')
       }
@@ -73,6 +118,7 @@ export default function CustomSelect({
 
       {/* Trigger */}
       <button
+        ref={triggerRef}
         type="button"
         disabled={disabled}
         onClick={() => !disabled && setOpen((v) => !v)}
@@ -99,8 +145,13 @@ export default function CustomSelect({
       {error && <p className="mt-1 text-xs text-red-600">{error.message}</p>}
 
       {/* Dropdown panel */}
-      {open && (
-        <div className="absolute z-50 mt-1 w-full min-w-[12rem] rounded-xl border border-gray-200 bg-white shadow-xl">
+      {open && panelStyle && createPortal(
+        <div
+          ref={panelRef}
+          style={panelStyle}
+          onKeyDown={handleKeyDown}
+          className="z-[1000] rounded-xl border border-gray-200 bg-white shadow-xl"
+        >
           {/* Search box */}
           <div className="border-b border-gray-100 p-2">
             <div className="flex items-center gap-2 rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-1.5">
@@ -155,7 +206,8 @@ export default function CustomSelect({
               </button>
             </div>
           )}
-        </div>
+        </div>,
+        document.body,
       )}
 
       {/* Quick add modal */}

@@ -1,10 +1,10 @@
-import { useState } from 'react'
-import { Outlet, NavLink, useNavigate } from 'react-router-dom'
+import { useEffect, useRef, useState } from 'react'
+import { Outlet, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import {
   LayoutDashboard, Tag, Package, Users, MapPin, Truck, User, FolderOpen,
   Warehouse, ArrowDownToLine, MoveHorizontal, AlertTriangle, Wrench,
-  FileText, CreditCard, BarChart3, Settings, LogOut, ChevronDown,
-  ChevronRight, Menu, X, Receipt, ClipboardList, FileSearch,
+  BarChart3, Settings, LogOut, ChevronDown,
+  ChevronRight, Menu, X, Receipt, ClipboardList,
 } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
 import { cn } from '../utils/cn'
@@ -39,18 +39,8 @@ const navGroups = [
       { label: 'Dispatches', path: '/dispatches', icon: ClipboardList },
       { label: 'Returns', path: '/returns', icon: MoveHorizontal },
       { label: 'Transfers', path: '/transfers', icon: MoveHorizontal },
+      { label: 'Damages', path: '/damages', icon: AlertTriangle },
     ],
-  },
-  {
-    label: 'Billing',
-    items: [
-      { label: 'Invoices', path: '/billing/invoices', icon: FileText },
-      { label: 'Uninvoiced Returns', path: '/billing/uninvoiced', icon: FileSearch },
-    ],
-  },
-  {
-    label: null,
-    items: [{ label: 'Payments', path: '/payments', icon: CreditCard }],
   },
   {
     label: null,
@@ -128,6 +118,20 @@ export default function AppLayout() {
   const [collapsed, setCollapsed] = useState({})
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [profileOpen, setProfileOpen] = useState(false)
+  const profileRef = useRef(null)
+  const location = useLocation()
+
+  useEffect(() => {
+    setSidebarOpen(false)
+    setProfileOpen(false)
+  }, [location.pathname, location.search])
+
+  useEffect(() => {
+    if (!profileOpen) return undefined
+    const close = (e) => { if (!profileRef.current?.contains(e.target)) setProfileOpen(false) }
+    document.addEventListener('mousedown', close)
+    return () => document.removeEventListener('mousedown', close)
+  }, [profileOpen])
 
   const handleLogout = async () => {
     await logout()
@@ -147,7 +151,7 @@ export default function AppLayout() {
       {/* Sidebar */}
       <aside
         className={cn(
-          'fixed inset-y-0 left-0 z-30 flex w-64 flex-col bg-slate-800 transition-transform duration-200 lg:static lg:translate-x-0',
+          'fixed inset-y-0 left-0 z-30 flex w-72 max-w-[85vw] flex-col lg:w-64 bg-slate-800 transition-transform duration-200 lg:static lg:translate-x-0',
           sidebarOpen ? 'translate-x-0' : '-translate-x-full'
         )}
       >
@@ -190,20 +194,25 @@ export default function AppLayout() {
       </aside>
 
       {/* Main */}
-      <div className="flex flex-1 flex-col overflow-hidden">
+      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         {/* Header */}
-        <header className="flex h-16 items-center gap-4 border-b border-gray-200 bg-white px-4 shadow-sm">
+        <header className="flex h-14 items-center gap-3 border-b border-gray-200 bg-white px-3 shadow-sm sm:h-16 sm:px-4">
           <button
-            className="lg:hidden text-gray-500 hover:text-gray-700"
+            className="-ml-1 rounded-lg p-2 text-gray-500 hover:bg-gray-100 hover:text-gray-700 lg:hidden"
             onClick={() => setSidebarOpen(true)}
+            aria-label="Open menu"
           >
             <Menu className="h-5 w-5" />
           </button>
+          <NavLink to="/dashboard" className="flex items-center gap-2 lg:hidden">
+            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary-600"><Truck className="h-4 w-4 text-white" /></span>
+            <span className="font-bold text-gray-900">Rentivo</span>
+          </NavLink>
           <div className="flex-1" />
-          <div className="relative">
+          <div className="relative" ref={profileRef}>
             <button
               onClick={() => setProfileOpen((p) => !p)}
-              className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-gray-700 hover:bg-gray-100"
+              className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-gray-700 hover:bg-gray-100 sm:px-3 sm:py-2"
             >
               <div className="flex h-8 w-8 items-center justify-center rounded-full bg-primary-600 text-sm font-medium text-white">
                 {user?.name?.charAt(0) ?? 'U'}
@@ -226,7 +235,7 @@ export default function AppLayout() {
         </header>
 
         {/* Content */}
-        <main className="flex-1 overflow-y-auto p-6">
+        <main className="flex-1 overflow-y-auto overflow-x-hidden p-4 sm:p-6">
           <Outlet />
         </main>
       </div>

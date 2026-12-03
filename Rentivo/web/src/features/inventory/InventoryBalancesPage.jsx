@@ -2,13 +2,14 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { get } from '../../services/apiClient'
 import DataTable from '../../components/DataTable/DataTable'
+import { formatNumber } from '../../utils/format'
 
 const columns = [
   { key: 'product_name', label: 'Product' },
   { key: 'location_type', label: 'Location Type' },
   { key: 'location_name', label: 'Location / Project' },
-  { key: 'quantity_on_hand', label: 'On Hand', render: (v) => <span className="font-medium">{v}</span> },
-  { key: 'quantity_reserved', label: 'Reserved' },
+  { key: 'quantity_on_hand', label: 'On Hand', render: (v) => <span className="font-medium">{formatNumber(v)}</span> },
+  { key: 'quantity_reserved', label: 'Reserved', render: (v) => formatNumber(v) },
 ]
 
 export default function InventoryBalancesPage() {

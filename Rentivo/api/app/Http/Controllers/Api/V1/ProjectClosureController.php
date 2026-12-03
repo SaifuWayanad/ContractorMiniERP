@@ -3,11 +3,12 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
-use App\Models\Invoice;
 use App\Models\InventoryBalance;
+use App\Models\Invoice;
+use App\Models\ProductMovement;
 use App\Models\Project;
 use App\Models\ProjectClosure;
-use App\Models\ProductMovement;
+use App\Models\ReturnDetail;
 use App\Services\NumberingService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -37,7 +38,7 @@ class ProjectClosureController extends Controller
         $movements = ProductMovement::with('product:id,name,code')
             ->where(function ($q) use ($project) {
                 $q->where('from_location_type', 'PROJECT')->where('from_location_id', $project->id)
-                  ->orWhere('to_location_type', 'PROJECT')->where('to_location_id', $project->id);
+                    ->orWhere('to_location_type', 'PROJECT')->where('to_location_id', $project->id);
             })
             ->where('status', 'POSTED')
             ->orderBy('movement_date', 'desc')
@@ -48,7 +49,7 @@ class ProjectClosureController extends Controller
 
     public function initiate(Request $request, Project $project): JsonResponse
     {
-        if (!in_array($project->status, ['ACTIVE'])) {
+        if (! in_array($project->status, ['ACTIVE'])) {
             return response()->json(['message' => 'Only ACTIVE projects can be closed.'], 422);
         }
 
@@ -61,50 +62,13 @@ class ProjectClosureController extends Controller
         }
 
         $closure = DB::transaction(function () use ($project, $request) {
-            $dispatched = ProductMovement::where('to_location_type', 'PROJECT')
-                ->where('to_location_id', $project->id)
-                ->where('movement_type', 'DISPATCH')
-                ->where('status', 'POSTED')
-                ->sum('quantity');
-
-            $returned = ProductMovement::where('from_location_type', 'PROJECT')
-                ->where('from_location_id', $project->id)
-                ->where('movement_type', 'RETURN')
-                ->where('status', 'POSTED')
-                ->sum('quantity');
-
-            $transferredOut = ProductMovement::where('from_location_type', 'PROJECT')
-                ->where('from_location_id', $project->id)
-                ->where('movement_type', 'TRANSFER_OUT')
-                ->where('status', 'POSTED')
-                ->sum('quantity');
-
-            $lost = ProductMovement::where('from_location_type', 'PROJECT')
-                ->where('from_location_id', $project->id)
-                ->whereIn('movement_type', ['LOST', 'WRITE_OFF'])
-                ->where('status', 'POSTED')
-                ->sum('quantity');
-
-            $invoices = Invoice::where('project_id', $project->id)
-                ->whereIn('status', ['POSTED', 'PART_PAID', 'PAID'])
-                ->get();
-
-            $invoicedAmount = $invoices->sum('grand_total');
-            $paidAmount = $invoices->sum('amount_paid');
-
             $closure = ProjectClosure::create([
+                ...$this->snapshot($project),
                 'closure_number' => $this->numberingService->next('CLOSURE'),
                 'project_id' => $project->id,
                 'customer_id' => $project->customer_id,
                 'initiated_date' => today(),
                 'status' => 'DRAFT',
-                'total_dispatched_quantity' => $dispatched,
-                'total_returned_quantity' => $returned,
-                'total_transferred_out_quantity' => $transferredOut,
-                'total_lost_quantity' => $lost,
-                'total_invoiced_amount' => $invoicedAmount,
-                'total_paid_amount' => $paidAmount,
-                'financial_outstanding' => $invoicedAmount - $paidAmount,
                 'created_by' => $request->user()->id,
             ]);
 
@@ -128,7 +92,7 @@ class ProjectClosureController extends Controller
             ->where('quantity_on_hand', '>', 0)
             ->get();
 
-        $uninvoicedReturns = \App\Models\ReturnDetail::with(['product:id,name,code', 'equipmentReturn:id,return_number,return_date'])
+        $uninvoicedReturns = ReturnDetail::with(['product:id,name,code', 'equipmentReturn:id,return_number,return_date'])
             ->whereHas('equipmentReturn', fn ($q) => $q->where('project_id', $project->id)->where('status', 'POSTED'))
             ->get()
             ->filter(fn ($d) => $d->uninvoiced_quantity > 0)
@@ -221,7 +185,7 @@ class ProjectClosureController extends Controller
         $movements = ProductMovement::with('product:id,name,code')
             ->where(function ($q) use ($project) {
                 $q->where('from_location_type', 'PROJECT')->where('from_location_id', $project->id)
-                  ->orWhere('to_location_type', 'PROJECT')->where('to_location_id', $project->id);
+                    ->orWhere('to_location_type', 'PROJECT')->where('to_location_id', $project->id);
             })
             ->where('status', 'POSTED')
             ->orderBy('movement_date')
@@ -237,5 +201,115 @@ class ProjectClosureController extends Controller
                 'outstanding' => $invoices->whereIn('status', ['POSTED', 'PART_PAID'])->sum(fn ($i) => $i->grand_total - $i->amount_paid),
             ],
         ]);
+    }
+
+    /**
+     * One-step closure: snapshot the project's totals and close it.
+     * Refused while any equipment is still at the site; unpaid invoices are allowed (they stay open).
+     */
+    public function close(Request $request, Project $project): JsonResponse
+    {
+        $validated = $request->validate([
+            'closure_date' => ['nullable', 'date'],
+            'closure_notes' => ['nullable', 'string', 'max:2000'],
+        ]);
+
+        if (! in_array($project->status, ['ACTIVE', 'CLOSURE_IN_PROGRESS'], true)) {
+            return response()->json(['message' => 'This project is already closed.'], 422);
+        }
+
+        $atSite = InventoryBalance::where('location_type', 'PROJECT')
+            ->where('location_id', $project->id)
+            ->where('quantity_on_hand', '>', 0)
+            ->sum('quantity_on_hand');
+
+        if ($atSite > 0) {
+            return response()->json(['message' => 'Return all equipment from the site before closing. Still at site: '.rtrim(rtrim(number_format((float) $atSite, 3, '.', ''), '0'), '.').'.'], 422);
+        }
+
+        $closure = DB::transaction(function () use ($project, $request, $validated) {
+            $closureDate = $validated['closure_date'] ?? today()->toDateString();
+            $closure = ProjectClosure::where('project_id', $project->id)
+                ->whereNotIn('status', ['CANCELLED'])
+                ->lockForUpdate()
+                ->first();
+
+            $attributes = [
+                ...$this->snapshot($project),
+                'status' => 'CLOSED',
+                'closure_date' => $closureDate,
+                'closure_notes' => $validated['closure_notes'] ?? null,
+                'closed_by' => $request->user()->id,
+                'closed_at' => now(),
+            ];
+
+            if ($closure) {
+                $closure->update($attributes);
+            } else {
+                $closure = ProjectClosure::create([
+                    ...$attributes,
+                    'closure_number' => $this->numberingService->next('CLOSURE'),
+                    'project_id' => $project->id,
+                    'customer_id' => $project->customer_id,
+                    'initiated_date' => $closureDate,
+                    'created_by' => $request->user()->id,
+                ]);
+            }
+
+            $project->update(['status' => 'CLOSED', 'actual_closure_date' => $closureDate]);
+
+            return $closure;
+        });
+
+        return response()->json($closure->fresh()->load(['project:id,name,code,status', 'customer:id,name']));
+    }
+
+    /**
+     * Quantity and money totals for a project at the time of closure.
+     *
+     * @return array<string, float>
+     */
+    private function snapshot(Project $project): array
+    {
+        $dispatched = ProductMovement::where('to_location_type', 'PROJECT')
+            ->where('to_location_id', $project->id)
+            ->where('movement_type', 'DISPATCH')
+            ->where('status', 'POSTED')
+            ->sum('quantity');
+
+        $returned = ProductMovement::where('from_location_type', 'PROJECT')
+            ->where('from_location_id', $project->id)
+            ->where('movement_type', 'RETURN')
+            ->where('status', 'POSTED')
+            ->sum('quantity');
+
+        $transferredOut = ProductMovement::where('from_location_type', 'PROJECT')
+            ->where('from_location_id', $project->id)
+            ->where('movement_type', 'TRANSFER_OUT')
+            ->where('status', 'POSTED')
+            ->sum('quantity');
+
+        $lost = ProductMovement::where('from_location_type', 'PROJECT')
+            ->where('from_location_id', $project->id)
+            ->whereIn('movement_type', ['LOST', 'WRITE_OFF'])
+            ->where('status', 'POSTED')
+            ->sum('quantity');
+
+        $invoices = Invoice::where('project_id', $project->id)
+            ->whereIn('status', ['POSTED', 'PART_PAID', 'PAID'])
+            ->get();
+
+        $invoicedAmount = $invoices->sum('grand_total');
+        $paidAmount = $invoices->sum('amount_paid');
+
+        return [
+            'total_dispatched_quantity' => $dispatched,
+            'total_returned_quantity' => $returned,
+            'total_transferred_out_quantity' => $transferredOut,
+            'total_lost_quantity' => $lost,
+            'total_invoiced_amount' => $invoicedAmount,
+            'total_paid_amount' => $paidAmount,
+            'financial_outstanding' => $invoicedAmount - $paidAmount,
+        ];
     }
 }

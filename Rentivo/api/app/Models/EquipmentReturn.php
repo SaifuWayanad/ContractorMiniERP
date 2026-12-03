@@ -20,6 +20,9 @@ class EquipmentReturn extends Model
         'operator_id',
         'status',
         'remarks',
+        'calculated_amount',
+        'actual_amount',
+        'invoice_id',
         'created_by',
         'approved_by',
         'posted_by',
@@ -31,9 +34,16 @@ class EquipmentReturn extends Model
     {
         return [
             'return_date' => 'date',
+            'calculated_amount' => 'decimal:2',
+            'actual_amount' => 'decimal:2',
             'approved_at' => 'datetime',
             'posted_at' => 'datetime',
         ];
+    }
+
+    public function invoice(): BelongsTo
+    {
+        return $this->belongsTo(Invoice::class);
     }
 
     public function customer(): BelongsTo

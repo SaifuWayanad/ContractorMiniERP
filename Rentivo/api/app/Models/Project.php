@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\GeneratesCode;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -9,6 +10,12 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Project extends Model
 {
+    use GeneratesCode;
+
+    protected static string $codeModule = 'PROJECT_CODE';
+
+    protected static string $codePrefix = 'PRJ-';
+
     protected $fillable = [
         'customer_id',
         'code',
@@ -25,6 +32,27 @@ class Project extends Model
         'created_by',
         'updated_by',
     ];
+
+    /**
+     * Relations that count as transactions: once any of these exist the project cannot be deleted.
+     *
+     * @var array<int, string>
+     */
+    public const TRANSACTION_RELATIONS = [
+        'dispatches', 'equipmentReturns', 'transfersOut', 'transfersIn',
+        'invoices', 'losses', 'damages', 'projectClosure',
+    ];
+
+    public function hasTransactions(): bool
+    {
+        foreach (self::TRANSACTION_RELATIONS as $relation) {
+            if ($this->{$relation}()->exists()) {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     protected function casts(): array
     {

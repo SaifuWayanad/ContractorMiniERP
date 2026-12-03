@@ -29,7 +29,6 @@ export default function QuickAddCategory({ isOpen, onClose, onSuccess }) {
       loading={mutation.isPending}
     >
       <form className="space-y-3">
-        <FormField label="Code" name="code" register={register} error={errors.code} />
         <FormField label="Name" name="name" register={register} error={errors.name} required />
         <FormField label="Description" name="description" type="textarea" register={register} error={errors.description} />
         {mutation.error && (

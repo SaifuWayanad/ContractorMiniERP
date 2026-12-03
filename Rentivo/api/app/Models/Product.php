@@ -2,12 +2,19 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\GeneratesCode;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Product extends Model
 {
+    use GeneratesCode;
+
+    protected static string $codeModule = 'PRODUCT_CODE';
+
+    protected static string $codePrefix = 'PRD-';
+
     protected $fillable = [
         'category_id',
         'code',
@@ -18,6 +25,7 @@ class Product extends Model
         'minimum_rental_days',
         'minimum_rental_amount',
         'addon_amount_per_day',
+        'purchase_rate',
         'default_tax_rate_id',
         'is_active',
         'created_by',
@@ -30,6 +38,7 @@ class Product extends Model
             'minimum_rental_days' => 'decimal:2',
             'minimum_rental_amount' => 'decimal:2',
             'addon_amount_per_day' => 'decimal:2',
+            'purchase_rate' => 'decimal:2',
             'is_active' => 'boolean',
         ];
     }
@@ -42,6 +51,11 @@ class Product extends Model
     public function defaultTaxRate(): BelongsTo
     {
         return $this->belongsTo(TaxRate::class, 'default_tax_rate_id');
+    }
+
+    public function prices(): HasMany
+    {
+        return $this->hasMany(ProductPrice::class)->orderBy('sort_order');
     }
 
     public function dispatchDetails(): HasMany

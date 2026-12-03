@@ -22,7 +22,7 @@ class CustomerController extends Controller
     public function store(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'code' => ['required', 'string', 'max:50', 'unique:customers'],
+            'code' => ['nullable', 'string', 'max:50', 'unique:customers'],
             'name' => ['required', 'string', 'max:255'],
             'legal_name' => ['nullable', 'string', 'max:255'],
             'contact_person' => ['nullable', 'string', 'max:255'],
@@ -50,7 +50,7 @@ class CustomerController extends Controller
     public function update(Request $request, Customer $customer): JsonResponse
     {
         $validated = $request->validate([
-            'code' => ['sometimes', 'string', 'max:50', 'unique:customers,code,' . $customer->id],
+            'code' => ['sometimes', 'string', 'max:50', 'unique:customers,code,'.$customer->id],
             'name' => ['sometimes', 'string', 'max:255'],
             'legal_name' => ['nullable', 'string', 'max:255'],
             'contact_person' => ['nullable', 'string', 'max:255'],

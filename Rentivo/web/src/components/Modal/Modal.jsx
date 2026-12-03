@@ -11,6 +11,7 @@ export default function Modal({
   confirmLabel = 'Save',
   confirmVariant = 'default',
   loading = false,
+  confirmDisabled = false,
   size = 'md',
 }) {
   if (!isOpen) return null
@@ -52,9 +53,9 @@ export default function Modal({
             <button
               type="button"
               onClick={onConfirm}
-              disabled={loading}
+              disabled={loading || confirmDisabled}
               className={cn(
-                'flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold text-white disabled:opacity-60',
+                'flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60',
                 confirmVariant === 'danger'
                   ? 'bg-red-600 hover:bg-red-700'
                   : 'bg-primary-600 hover:bg-primary-700'

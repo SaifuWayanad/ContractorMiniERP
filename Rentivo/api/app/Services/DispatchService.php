@@ -2,10 +2,14 @@
 
 namespace App\Services;
 
+use App\Models\DamageDetail;
 use App\Models\Dispatch;
-use App\Models\DispatchDetail;
-use App\Models\InventoryBalance;
+use App\Models\InvoiceDetail;
+use App\Models\LossDetail;
+use App\Models\ProductMovement;
 use App\Models\RentalPeriod;
+use App\Models\ReturnDetail;
+use App\Models\TransferDetail;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -19,11 +23,11 @@ class DispatchService
     public function post(Dispatch $dispatch, int $postedBy): void
     {
         DB::transaction(function () use ($dispatch, $postedBy) {
-            if ($dispatch->status !== 'APPROVED') {
-                throw ValidationException::withMessages(['status' => ['Dispatch must be APPROVED before posting.']]);
+            if (in_array($dispatch->status, ['POSTED', 'CANCELLED'], true)) {
+                throw ValidationException::withMessages(['status' => ["A {$dispatch->status} dispatch cannot be posted."]]);
             }
 
-            if (!in_array($dispatch->project->status, ['ACTIVE'])) {
+            if (! in_array($dispatch->project->status, ['ACTIVE'])) {
                 throw ValidationException::withMessages(['project' => ['Project must be ACTIVE to dispatch equipment.']]);
             }
 
@@ -36,7 +40,13 @@ class DispatchService
 
                 if ($warehouseBalance->quantity_on_hand < $detail->quantity) {
                     throw ValidationException::withMessages([
-                        'quantity' => ["Insufficient stock for product {$detail->product->code}. Available: {$warehouseBalance->quantity_on_hand}"],
+                        'quantity' => [sprintf(
+                            'Not enough stock for %s. Requested %s, only %s %s available in the warehouse.',
+                            $detail->product->name,
+                            $this->formatQuantity($detail->quantity),
+                            $this->formatQuantity($warehouseBalance->quantity_on_hand),
+                            $detail->product->unit_of_measure,
+                        )],
                     ]);
                 }
 
@@ -85,5 +95,83 @@ class DispatchService
                 'posted_at' => now(),
             ]);
         });
+    }
+
+    /**
+     * Undo a posted dispatch: stock goes back to the source warehouse, its movements and
+     * rental periods are removed, and the dispatch returns to DRAFT. Only allowed while
+     * nothing downstream (return, transfer, loss, damage, invoice) references it.
+     */
+    public function unpost(Dispatch $dispatch): void
+    {
+        DB::transaction(function () use ($dispatch) {
+            if ($dispatch->status !== 'POSTED') {
+                return;
+            }
+
+            $this->assertNotUsedDownstream($dispatch);
+            $detailIds = $dispatch->dispatchDetails->pluck('id');
+
+            foreach ($dispatch->dispatchDetails as $detail) {
+                $this->inventoryService->lockBalance($detail->product_id, 'PROJECT', $dispatch->project_id);
+                $this->inventoryService->decrementBalance(
+                    $detail->product_id, 'PROJECT', $dispatch->project_id, $detail->quantity
+                );
+                $this->inventoryService->incrementBalance(
+                    $detail->product_id, 'WAREHOUSE', $dispatch->source_location_id, $detail->quantity
+                );
+            }
+
+            ProductMovement::where('source_type', Dispatch::class)->where('source_id', $dispatch->id)->delete();
+            RentalPeriod::whereIn('source_dispatch_detail_id', $detailIds)->delete();
+
+            $dispatch->update(['status' => 'DRAFT', 'posted_by' => null, 'posted_at' => null]);
+        });
+    }
+
+    /** Why a posted dispatch can no longer be changed, or null if it still can. */
+    public function lockReason(Dispatch $dispatch): ?string
+    {
+        if ($dispatch->status !== 'POSTED') {
+            return null;
+        }
+
+        $detailIds = $dispatch->dispatchDetails()->pluck('id');
+        $periods = RentalPeriod::whereIn('source_dispatch_detail_id', $detailIds)->get(['id', 'status']);
+
+        $checks = [
+            'returned' => ReturnDetail::whereIn('dispatch_detail_id', $detailIds)
+                ->whereHas('equipmentReturn', fn ($q) => $q->where('status', '!=', 'CANCELLED'))->exists(),
+            'transferred' => TransferDetail::whereIn('source_dispatch_detail_id', $detailIds)
+                ->whereHas('transfer', fn ($q) => $q->where('status', '!=', 'CANCELLED'))->exists(),
+            'recorded as lost' => LossDetail::whereIn('source_dispatch_detail_id', $detailIds)
+                ->whereHas('loss', fn ($q) => $q->where('status', '!=', 'CANCELLED'))->exists(),
+            'recorded as damaged' => DamageDetail::whereIn('source_dispatch_detail_id', $detailIds)
+                ->whereHas('damage', fn ($q) => $q->where('status', '!=', 'CANCELLED'))->exists(),
+            'invoiced' => InvoiceDetail::where(fn ($q) => $q
+                ->whereIn('dispatch_detail_id', $detailIds)
+                ->orWhereIn('rental_period_id', $periods->pluck('id')))->exists(),
+            'partly closed' => $periods->contains(fn ($p) => $p->status !== 'OPEN'),
+        ];
+
+        foreach ($checks as $what => $hit) {
+            if ($hit) {
+                return "Items on this dispatch have already been {$what}, so it can no longer be edited or cancelled.";
+            }
+        }
+
+        return null;
+    }
+
+    private function assertNotUsedDownstream(Dispatch $dispatch): void
+    {
+        if ($reason = $this->lockReason($dispatch)) {
+            throw ValidationException::withMessages(['dispatch' => [$reason]]);
+        }
+    }
+
+    private function formatQuantity(float|string $quantity): string
+    {
+        return rtrim(rtrim(number_format((float) $quantity, 3, '.', ''), '0'), '.');
     }
 }

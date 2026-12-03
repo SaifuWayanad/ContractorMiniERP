@@ -13,7 +13,12 @@ class Damage extends Model
         'customer_id',
         'project_id',
         'damage_date',
+        'warehouse_location_id',
         'remarks',
+        'rental_amount',
+        'damage_amount',
+        'total_amount',
+        'invoice_id',
         'status',
         'created_by',
         'approved_by',
@@ -26,6 +31,9 @@ class Damage extends Model
     {
         return [
             'damage_date' => 'date',
+            'rental_amount' => 'decimal:2',
+            'damage_amount' => 'decimal:2',
+            'total_amount' => 'decimal:2',
             'approved_at' => 'datetime',
             'posted_at' => 'datetime',
         ];
@@ -39,6 +47,16 @@ class Damage extends Model
     public function project(): BelongsTo
     {
         return $this->belongsTo(Project::class);
+    }
+
+    public function warehouseLocation(): BelongsTo
+    {
+        return $this->belongsTo(Location::class, 'warehouse_location_id');
+    }
+
+    public function invoice(): BelongsTo
+    {
+        return $this->belongsTo(Invoice::class);
     }
 
     public function damageDetails(): HasMany
