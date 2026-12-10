@@ -1,6 +1,7 @@
 /**
  * One row per returned item (an item can span several rental periods, e.g. after a
  * transfer). `standard` = calculated rental before any discount; `final` = what was charged.
+ * `unitDays` = pieces × days, so amount ÷ unitDays is the rate per piece per day.
  */
 export const itemRows = (details) => {
   const byItem = new Map()
@@ -9,9 +10,13 @@ export const itemRows = (details) => {
     const row = byItem.get(key) ?? {
       id: key, description: d.description_snapshot, code: d.product?.code,
       start: null, end: null, quantity: 0, days: [], rates: [], tax: 0, standard: 0, final: 0,
+      unitDays: 0, dispatches: [], note: d.return_detail?.remarks ?? '',
     }
     row.quantity += Number(d.quantity)
     row.days.push(d.rental_days)
+    row.unitDays += Number(d.quantity) * Number(d.rental_days)
+    const dc = d.dispatch_detail?.dispatch?.dispatch_number
+    if (dc && !row.dispatches.includes(dc)) row.dispatches.push(dc)
     row.rates.push(Number(d.unit_amount))
     row.tax += Number(d.tax_amount)
     row.standard += Number(d.line_amount) + Number(d.tax_amount)

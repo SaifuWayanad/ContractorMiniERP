@@ -12,12 +12,16 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * Bills a posted return in one step: a posted RENTAL invoice for the amount actually
- * charged (any gap to the calculated rental is a discount), plus a posted payment for
- * whatever was collected on the spot, allocated to that invoice.
+ * charged (any gap to the calculated rental is a discount) plus freight and loading,
+ * the customer's advance adjusted against it, and a posted payment for whatever was
+ * collected on the spot, allocated to that invoice.
  */
 class ReturnBillingService
 {
-    public function __construct(private readonly NumberingService $numberingService) {}
+    public function __construct(
+        private readonly NumberingService $numberingService,
+        private readonly AdvanceService $advanceService,
+    ) {}
 
     /**
      * Applies per-line final amounts to a quote: each line's gap to its calculated total
@@ -60,18 +64,29 @@ class ReturnBillingService
         int $userId,
         ?string $invoiceNumber = null,
         ?string $receiptNumber = null,
+        float $freight = 0,
+        float $loading = 0,
+        float $advance = 0,
     ): ?Invoice {
         $actualAmount = round($actualAmount, 2);
         $collected = round($collected, 2);
+        $freight = round($freight, 2);
+        $loading = round($loading, 2);
+        $advance = round($advance, 2);
+        // The bill: items (after discount) plus freight and loading.
+        $billTotal = round($actualAmount + $freight + $loading, 2);
 
-        if ($collected > $actualAmount) {
-            throw ValidationException::withMessages(['amount_collected' => ['Amount collected cannot be more than the actual amount.']]);
+        if ($advance > $billTotal) {
+            throw ValidationException::withMessages(['advance_adjusted' => ['The advance adjusted cannot be more than the bill.']]);
+        }
+        if ($collected > round($billTotal - $advance, 2)) {
+            throw ValidationException::withMessages(['amount_collected' => ['Amount collected cannot be more than the bill after the advance.']]);
         }
 
-        return DB::transaction(function () use ($return, $quote, $actualAmount, $collected, $paymentMethod, $paymentReference, $userId, $invoiceNumber, $receiptNumber) {
-            $return->update(['actual_amount' => $actualAmount]);
+        return DB::transaction(function () use ($return, $quote, $actualAmount, $billTotal, $freight, $loading, $advance, $collected, $paymentMethod, $paymentReference, $userId, $invoiceNumber, $receiptNumber) {
+            $return->update(['actual_amount' => $actualAmount, 'freight_amount' => $freight, 'loading_amount' => $loading, 'advance_adjusted' => 0]);
 
-            if ($actualAmount <= 0) {
+            if ($billTotal <= 0) {
                 return null;
             }
 
@@ -86,7 +101,7 @@ class ReturnBillingService
                 'subtotal' => $quote['subtotal'],
                 'discount_total' => round($quote['total'] - $actualAmount, 2),
                 'tax_total' => $quote['tax_total'],
-                'grand_total' => $actualAmount,
+                'grand_total' => $billTotal,
                 'amount_paid' => 0,
                 'status' => 'POSTED',
                 'notes' => "Return {$return->return_number}",
@@ -131,10 +146,18 @@ class ReturnBillingService
                 }
             }
 
+            // Credit already held (advance at dispatch, earlier over-payments) is adjusted first.
+            if ($advance > 0) {
+                $this->advanceService->applyTo($invoice, $advance);
+                $return->update(['advance_adjusted' => $advance]);
+            }
+
             if ($collected > 0) {
                 $payment = Payment::create([
                     'receipt_number' => $receiptNumber ?? $this->numberingService->next('PAYMENT'),
                     'customer_id' => $return->customer_id,
+                    'project_id' => $return->project_id,
+                    'return_id' => $return->id,
                     'payment_date' => $return->return_date,
                     'payment_method' => $paymentMethod,
                     'reference_number' => $paymentReference,
@@ -153,10 +176,11 @@ class ReturnBillingService
                     'allocated_amount' => $collected,
                 ]);
 
-                $invoice->update([
-                    'amount_paid' => $collected,
-                    'status' => $collected >= $actualAmount ? 'PAID' : 'PART_PAID',
-                ]);
+            }
+
+            $paid = round($advance + $collected, 2);
+            if ($paid > 0) {
+                $invoice->update(['amount_paid' => $paid, 'status' => $paid >= $billTotal ? 'PAID' : 'PART_PAID']);
             }
 
             $return->update(['invoice_id' => $invoice->id]);

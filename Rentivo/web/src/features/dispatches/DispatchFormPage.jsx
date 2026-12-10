@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
@@ -12,6 +12,14 @@ import CustomSelect from '../../components/Form/CustomSelect'
 import QuickAddCustomer from '../../components/QuickAdd/QuickAddCustomer'
 import QuickAddProject from '../../components/QuickAdd/QuickAddProject'
 import QuickAddOperator from '../../components/QuickAdd/QuickAddOperator'
+
+const ADVANCE_METHODS = [
+  { value: 'CASH', label: 'Cash' },
+  { value: 'UPI', label: 'UPI / G-Pay' },
+  { value: 'BANK', label: 'Bank transfer' },
+  { value: 'CHEQUE', label: 'Cheque' },
+  { value: 'OTHER', label: 'Other' },
+]
 
 const schema = z.object({
   customer_id: z.string().min(1, 'Required'),
@@ -52,14 +60,22 @@ const estimateLineAmount = (rates, quantity, dispatchDate, returnDate) => {
 export default function DispatchFormPage() {
   const navigate = useNavigate()
   const { id } = useParams()
+  // ?customer_id= (and optionally &project_id=) pre-selects them, e.g. from the customer page.
+  const [searchParams] = useSearchParams()
   const isEdit = !!id
   const qc = useQueryClient()
   const [lines, setLines] = useState([emptyLine()])
   const [lineError, setLineError] = useState('')
+  // Advance received with the dispatch: kept as the customer's credit and adjusted on the return bill.
+  const [advance, setAdvance] = useState({ amount: '', method: 'CASH', reference: '' })
 
   const { register, handleSubmit, setValue, watch, reset, formState: { errors } } = useForm({
     resolver: zodResolver(schema),
-    defaultValues: { dispatch_date: new Date().toISOString().slice(0, 10) },
+    defaultValues: {
+      dispatch_date: new Date().toISOString().slice(0, 10),
+      customer_id: id ? undefined : searchParams.get('customer_id') ?? undefined,
+      project_id: id ? undefined : searchParams.get('project_id') ?? undefined,
+    },
   })
 
   const customerId = watch('customer_id')
@@ -96,6 +112,10 @@ export default function DispatchFormPage() {
       quantity: str(Number(d.quantity)),
       expected_return_date: str(d.expected_return_date).slice(0, 10),
     })))
+    const paid = existing.advance_payment
+    setAdvance(paid
+      ? { amount: String(Number(paid.amount)), method: paid.payment_method, reference: paid.reference_number ?? '' }
+      : { amount: '', method: 'CASH', reference: '' })
   }, [existing, reset])
 
   const mutation = useMutation({
@@ -105,6 +125,7 @@ export default function DispatchFormPage() {
       qc.invalidateQueries({ queryKey: ['dispatch'] })
       qc.invalidateQueries({ queryKey: ['dispatch-details-open'] })
       qc.invalidateQueries({ queryKey: ['warehouse-stock'] })
+      qc.invalidateQueries({ queryKey: ['payments'] })
       navigate(`/dispatches/${saved?.id ?? id}`)
     },
   })
@@ -161,6 +182,9 @@ export default function DispatchFormPage() {
     setLineError('')
     mutation.mutate({
       ...header,
+      advance_amount: Number(advance.amount || 0),
+      advance_method: advance.method,
+      advance_reference: advance.reference || undefined,
       details: validLines.map((l) => ({
         id: l.id,
         product_id: l.product_id,
@@ -221,7 +245,7 @@ export default function DispatchFormPage() {
               <Plus className="h-3.5 w-3.5" /> Add Product
             </button>
           </div>
-          <table className="stack-table w-full text-sm">
+          <table className="scroll-table w-full text-sm">
             <thead className="bg-gray-50 border-b border-gray-100">
               <tr>
                 <th className="px-4 py-3 text-left text-xs font-semibold uppercase text-gray-500 min-w-[18rem]">Product</th>
@@ -311,10 +335,44 @@ export default function DispatchFormPage() {
           {lineError && <p className="px-6 py-3 text-sm text-red-600">{lineError}</p>}
         </div>
 
+        <div className="rounded-xl bg-white p-6 shadow-sm ring-1 ring-gray-200">
+          <div className="mb-4">
+            <h2 className="text-sm font-semibold text-gray-700">Advance Received</h2>
+            <p className="mt-0.5 text-xs text-gray-400">Optional. Kept as the customer&apos;s credit for this site and adjusted on the bill when items are returned.</p>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-3">
+            <div>
+              <label htmlFor="advance_amount" className="mb-1 block text-sm font-medium text-gray-700">Advance Amount</label>
+              <div className="relative">
+                <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-gray-400">₹</span>
+                <input id="advance_amount" type="number" min="0" step="0.01" placeholder="0" value={advance.amount}
+                  onChange={(e) => setAdvance((a) => ({ ...a, amount: e.target.value }))}
+                  className="w-full rounded-lg border border-gray-300 py-2 pl-7 pr-3 text-sm tabular-nums focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500" />
+              </div>
+              {Number(existing?.advance_payment?.allocated_amount) > 0 && (
+                <p className="mt-1 text-xs text-amber-700">{formatRupees(existing.advance_payment.allocated_amount)} already adjusted on a bill</p>
+              )}
+            </div>
+            <div>
+              <label htmlFor="advance_method" className="mb-1 block text-sm font-medium text-gray-700">Payment Method</label>
+              <select id="advance_method" value={advance.method} onChange={(e) => setAdvance((a) => ({ ...a, method: e.target.value }))} disabled={!Number(advance.amount)}
+                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500 disabled:bg-gray-50 disabled:text-gray-400">
+                {ADVANCE_METHODS.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
+              </select>
+            </div>
+            <div>
+              <label htmlFor="advance_reference" className="mb-1 block text-sm font-medium text-gray-700">Reference</label>
+              <input id="advance_reference" type="text" placeholder="UPI / cheque no." value={advance.reference} disabled={!Number(advance.amount)}
+                onChange={(e) => setAdvance((a) => ({ ...a, reference: e.target.value }))}
+                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500 disabled:bg-gray-50 disabled:text-gray-400" />
+            </div>
+          </div>
+        </div>
+
         <div className="rounded-xl bg-white p-6 shadow-sm ring-1 ring-gray-200 flex justify-end">
           {mutation.error && <p className="mr-auto text-sm text-red-600">{apiErrorMessage(mutation.error)}</p>}
           <button type="button" onClick={onSubmit} disabled={mutation.isPending}
-            className="flex items-center gap-2 rounded-lg bg-primary-600 px-6 py-2.5 text-sm font-semibold text-white hover:bg-primary-700 disabled:opacity-60">
+            className="flex items-center gap-2 rounded-lg bg-green-600 px-6 py-2.5 text-sm font-semibold text-white hover:bg-green-700 disabled:opacity-60">
             {mutation.isPending && <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />}
             <Save className="h-4 w-4" /> {isEdit ? 'Save Changes' : 'Dispatch'}
           </button>

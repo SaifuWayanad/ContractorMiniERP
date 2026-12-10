@@ -2,8 +2,11 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Http\Controllers\Concerns\HandlesVerification;
 use App\Http\Controllers\Controller;
 use App\Models\EquipmentReturn;
+use App\Models\PaymentAllocation;
+use App\Services\AdvanceService;
 use App\Services\NumberingService;
 use App\Services\ReturnBillingService;
 use App\Services\ReturnService;
@@ -13,10 +16,13 @@ use Illuminate\Support\Facades\DB;
 
 class ReturnController extends Controller
 {
+    use HandlesVerification;
+
     public function __construct(
         private readonly ReturnService $returnService,
         private readonly ReturnBillingService $billingService,
         private readonly NumberingService $numberingService,
+        private readonly AdvanceService $advanceService,
     ) {}
 
     /** Live price for the return form: what these items will cost if returned on this date. */
@@ -39,12 +45,37 @@ class ReturnController extends Controller
         ));
     }
 
+    /**
+     * Advance the return form can adjust: the customer's credit for this site. When editing,
+     * what is on the return's own bill now (other than its own receipt) counts as available too.
+     */
+    public function advance(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'customer_id' => ['required', 'exists:customers,id'],
+            'project_id' => ['required', 'exists:projects,id'],
+            'exclude_return_id' => ['nullable', 'exists:returns,id'],
+        ]);
+
+        $available = $this->advanceService->available((int) $validated['customer_id'], (int) $validated['project_id']);
+
+        $editing = isset($validated['exclude_return_id']) ? EquipmentReturn::find($validated['exclude_return_id']) : null;
+        if ($editing?->invoice_id) {
+            $available += (float) PaymentAllocation::where('invoice_id', $editing->invoice_id)->with('payment')->get()
+                ->reject(fn (PaymentAllocation $a) => ! $a->payment || $this->advanceService->isCollectedOn($a->payment, $editing))
+                ->sum('allocated_amount');
+        }
+
+        return response()->json(['available' => round($available, 2)]);
+    }
+
     public function index(Request $request): JsonResponse
     {
         $query = EquipmentReturn::with(['customer:id,name,code', 'project:id,name,code', 'invoice:id,invoice_number,grand_total,amount_paid,status'])
             ->when($request->customer_id, fn ($q) => $q->where('customer_id', $request->customer_id))
             ->when($request->project_id, fn ($q) => $q->where('project_id', $request->project_id))
             ->when($request->status, fn ($q) => $q->where('status', $request->status))
+            ->when($request->has('verified'), fn ($q) => $q->where('is_verified', $request->boolean('verified')))
             ->orderBy('return_date', 'desc')
             ->orderBy('id', 'desc');
 
@@ -81,9 +112,9 @@ class ReturnController extends Controller
             'returnDetails.product',
             'returnDetails.dispatchDetail.dispatch:id,dispatch_number,dispatch_date',
             'returnDetails.invoiceAllocations',
-            'createdBy:id,name', 'postedBy:id,name',
+            'createdBy:id,name', 'postedBy:id,name', 'verifiedBy:id,name',
             'invoice:id,invoice_number,invoice_date,subtotal,discount_total,tax_total,grand_total,amount_paid,status',
-            'invoice.paymentAllocations.payment:id,receipt_number,payment_date,payment_method,reference_number',
+            'invoice.paymentAllocations.payment:id,receipt_number,payment_date,payment_method,reference_number,dispatch_id,return_id',
         ]);
 
         return response()->json([...$return->toArray(), 'lock_reason' => $this->returnService->lockReason($return)]);
@@ -107,7 +138,8 @@ class ReturnController extends Controller
         DB::transaction(function () use ($return, $validated, $request) {
             $numbers = $this->returnService->unpost($return);
 
-            $return->update($this->headerAttributes($validated));
+            // The contents change, so an earlier verification no longer applies.
+            $return->update([...$this->headerAttributes($validated), 'is_verified' => false, 'verified_by' => null, 'verified_at' => null]);
             $return->returnDetails()->delete();
 
             $this->saveAndPost($return->fresh(), $validated, $request->user()->id, $numbers);
@@ -164,6 +196,22 @@ class ReturnController extends Controller
         return response()->json($return->fresh()->load(['returnDetails.product:id,name,code']));
     }
 
+    /**
+     * Marks a posted return as checked, recording who verified it and when.
+     */
+    public function verify(Request $request, EquipmentReturn $return): JsonResponse
+    {
+        return $this->verifyDocument($return, $request->user(), 'return');
+    }
+
+    /**
+     * Revokes a verification, taking the return back to plain posted.
+     */
+    public function unverify(Request $request, EquipmentReturn $return): JsonResponse
+    {
+        return $this->unverifyDocument($return, $request->user(), 'return');
+    }
+
     public function cancel(Request $request, EquipmentReturn $return): JsonResponse
     {
         if ($return->status === 'POSTED') {
@@ -200,6 +248,9 @@ class ReturnController extends Controller
             'amount_collected' => ['nullable', 'numeric', 'min:0'],
             'payment_method' => ['nullable', 'in:CASH,BANK,UPI,CHEQUE,OTHER'],
             'payment_reference' => ['nullable', 'string', 'max:100'],
+            'freight_amount' => ['nullable', 'numeric', 'min:0'],
+            'loading_amount' => ['nullable', 'numeric', 'min:0'],
+            'advance_adjusted' => ['nullable', 'numeric', 'min:0'],
         ];
     }
 
@@ -249,6 +300,9 @@ class ReturnController extends Controller
             $userId,
             $numbers['invoice_number'] ?? null,
             $numbers['receipt_number'] ?? null,
+            (float) ($validated['freight_amount'] ?? 0),
+            (float) ($validated['loading_amount'] ?? 0),
+            (float) ($validated['advance_adjusted'] ?? 0),
         );
     }
 }

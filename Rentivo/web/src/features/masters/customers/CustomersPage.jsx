@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Plus } from 'lucide-react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { get, del } from '../../../services/apiClient'
 import DataTable from '../../../components/DataTable/DataTable'
 import StatusBadge from '../../../components/StatusBadge/StatusBadge'
@@ -9,7 +9,10 @@ import ActionButtons from '../../../components/ActionButtons'
 
 const columns = [
   { key: 'code', label: 'Code' },
-  { key: 'name', label: 'Name' },
+  {
+    key: 'name', label: 'Name',
+    render: (v, row) => <Link to={`/masters/customers/${row.id}`} className="font-medium text-primary-600 hover:underline">{v}</Link>,
+  },
   { key: 'contact_person', label: 'Contact' },
   { key: 'phone', label: 'Phone' },
   { key: 'status', label: 'Status', render: (v) => <StatusBadge status={v} /> },

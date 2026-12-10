@@ -42,6 +42,7 @@ Route::prefix('v1')->group(function () {
 
         // Dashboard
         Route::get('dashboard/stats', [DashboardController::class, 'stats']);
+        Route::get('dashboard/operations', [DashboardController::class, 'operations']);
 
         // Settings
         Route::put('settings/account', [SettingsController::class, 'updateAccount']);
@@ -78,14 +79,19 @@ Route::prefix('v1')->group(function () {
         Route::post('dispatches/{dispatch}/approve', [DispatchController::class, 'approve']);
         Route::post('dispatches/{dispatch}/post', [DispatchController::class, 'post']);
         Route::post('dispatches/{dispatch}/cancel', [DispatchController::class, 'cancel']);
+        Route::post('dispatches/{dispatch}/verify', [DispatchController::class, 'verify']);
+        Route::post('dispatches/{dispatch}/unverify', [DispatchController::class, 'unverify']);
 
         // Returns
         Route::post('returns/quote', [ReturnController::class, 'quote']);
+        Route::get('returns/advance', [ReturnController::class, 'advance']);
         Route::apiResource('returns', ReturnController::class);
         Route::post('returns/{return}/submit', [ReturnController::class, 'submit']);
         Route::post('returns/{return}/approve', [ReturnController::class, 'approve']);
         Route::post('returns/{return}/post', [ReturnController::class, 'post']);
         Route::post('returns/{return}/cancel', [ReturnController::class, 'cancel']);
+        Route::post('returns/{return}/verify', [ReturnController::class, 'verify']);
+        Route::post('returns/{return}/unverify', [ReturnController::class, 'unverify']);
 
         // Transfers
         Route::apiResource('transfers', TransferController::class);
@@ -117,6 +123,8 @@ Route::prefix('v1')->group(function () {
         Route::apiResource('payments', PaymentController::class);
         Route::post('payments/{payment}/post', [PaymentController::class, 'post']);
         Route::post('payments/{payment}/cancel', [PaymentController::class, 'cancel']);
+        Route::post('payments/{payment}/verify', [PaymentController::class, 'verify']);
+        Route::post('payments/{payment}/unverify', [PaymentController::class, 'unverify']);
         Route::post('payments/{payment}/allocations', [PaymentController::class, 'allocate']);
 
         // Customer 360

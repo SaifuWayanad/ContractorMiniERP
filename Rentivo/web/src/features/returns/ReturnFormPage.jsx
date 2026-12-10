@@ -50,6 +50,10 @@ export default function ReturnFormPage() {
   const [received, setReceived] = useState('')
   const [paymentMethod, setPaymentMethod] = useState('CASH')
   const [paymentReference, setPaymentReference] = useState('')
+  // Extra charges on the bill, and the advance (customer's credit) adjusted against it.
+  const [freight, setFreight] = useState('')
+  const [loading, setLoading] = useState('')
+  const [advanceInput, setAdvanceInput] = useState(null) // null = adjust as much as is available
 
   const { register, handleSubmit, setValue, watch, reset, formState: { errors } } = useForm({
     resolver: zodResolver(schema),
@@ -79,8 +83,15 @@ export default function ReturnFormPage() {
       operator_id: str(existing.operator_id),
       remarks: str(existing.remarks),
     })
-    const payment = existing.invoice?.payment_allocations?.[0]?.payment
-    setReceived(existing.invoice && Number(existing.invoice.amount_paid) > 0 ? String(Number(existing.invoice.amount_paid)) : '')
+    // The receipt collected on this return (not an adjusted advance).
+    const allocations = existing.invoice?.payment_allocations ?? []
+    const payment = (allocations.find((a) => a.payment?.return_id === existing.id) ?? allocations.find((a) => a.payment && !a.payment.dispatch_id && !a.payment.return_id))?.payment
+    const adjusted = Number(existing.advance_adjusted ?? 0)
+    const collected = existing.invoice ? Number(existing.invoice.amount_paid) - adjusted : 0
+    setReceived(collected > 0 ? String(Math.round(collected * 100) / 100) : '')
+    setFreight(Number(existing.freight_amount) > 0 ? String(Number(existing.freight_amount)) : '')
+    setLoading(Number(existing.loading_amount) > 0 ? String(Number(existing.loading_amount)) : '')
+    setAdvanceInput(String(adjusted))
     if (payment) {
       setPaymentMethod(payment.payment_method)
       setPaymentReference(payment.reference_number ?? '')
@@ -101,6 +112,12 @@ export default function ReturnFormPage() {
     // When editing, this return's own items count as still at the site.
     queryFn: () => get('/dispatch-details', { project_id: projectId, exclude_return_id: isEdit ? id : undefined }),
     enabled: !!projectId && (!isEdit || !!existing),
+  })
+
+  const { data: advanceData } = useQuery({
+    queryKey: ['return-advance', customerId, projectId, isEdit ? id : null],
+    queryFn: () => get('/returns/advance', { customer_id: customerId, project_id: projectId, exclude_return_id: isEdit ? id : undefined }),
+    enabled: !!customerId && !!projectId,
   })
 
   useEffect(() => {
@@ -202,7 +219,12 @@ export default function ReturnFormPage() {
   const actual = round2(selectedLines.reduce((sum, l) => sum + discountedAmount(l), 0))
   const collectedValue = Number(received || 0)
   const discount = calculated - actual
-  const balanceDue = actual - collectedValue
+  const freightValue = Number(freight || 0)
+  const loadingValue = Number(loading || 0)
+  const billTotal = round2(actual + freightValue + loadingValue)
+  const advanceAvailable = Number(advanceData?.available ?? 0)
+  const advanceValue = advanceInput === null ? Math.min(advanceAvailable, billTotal) : Number(advanceInput || 0)
+  const balanceDue = round2(billTotal - advanceValue - collectedValue)
 
   const customers = (customersData?.data ?? []).map((c) => ({ value: c.id, label: c.name }))
   const projects = (projectsData?.data ?? []).map((p) => ({ value: p.id, label: p.name }))
@@ -218,6 +240,8 @@ export default function ReturnFormPage() {
       qc.invalidateQueries({ queryKey: ['invoice'] })
       qc.invalidateQueries({ queryKey: ['dispatch-details-open'] })
       qc.invalidateQueries({ queryKey: ['dispatch'] })
+      qc.invalidateQueries({ queryKey: ['payments'] })
+      qc.invalidateQueries({ queryKey: ['return-advance'] })
       navigate(saved?.id ? `/returns/${saved.id}` : isEdit ? `/returns/${id}` : '/returns')
     },
   })
@@ -226,13 +250,17 @@ export default function ReturnFormPage() {
     if (selectedLines.length === 0) { setLineError('Select at least one item to return'); return }
     const over = selectedLines.find((l) => Number(l.quantity_returned) > Number(l.max_qty))
     if (over) { setLineError(`${over.product_name} (${over.dispatch_ref}): only ${over.max_qty} left to return`); return }
-    if (collectedValue > actual) { setLineError('Received amount cannot be more than the discounted amount'); return }
+    if (advanceValue > advanceAvailable + 0.005) { setLineError(`Only ${formatRupees(advanceAvailable)} advance is available for this site`); return }
+    if (advanceValue > billTotal + 0.005) { setLineError('The advance adjusted cannot be more than the bill'); return }
+    if (collectedValue > round2(billTotal - advanceValue) + 0.005) { setLineError('Received amount cannot be more than the bill after the advance'); return }
     setLineError('')
     mutation.mutate({
       ...header,
       actual_amount: actual,
       amount_collected: collectedValue,
-
+      freight_amount: freightValue,
+      loading_amount: loadingValue,
+      advance_adjusted: round2(advanceValue),
       payment_method: paymentMethod,
       payment_reference: paymentReference || undefined,
       details: selectedLines.map((l) => ({
@@ -304,7 +332,7 @@ export default function ReturnFormPage() {
               <p className="mt-1 text-xs text-gray-400">Everything dispatched here has already been returned, or the dispatch has not been posted yet.</p>
             </div>
           ) : (
-            <table className="stack-table w-full text-sm">
+            <table className="scroll-table w-full text-sm">
               <thead className="bg-gray-50 border-b border-gray-100">
                 <tr>
                   <th className="w-10 px-4 py-3" />
@@ -455,10 +483,31 @@ export default function ReturnFormPage() {
                 </div>
                 <div className="grid gap-4 sm:grid-cols-3">
                   <div>
+                    <label htmlFor="freight_amount" className="mb-1 block text-sm font-medium text-gray-700">Freight Charges</label>
+                    <input id="freight_amount" type="number" min="0" step="0.01" placeholder="0" className={inputClass}
+                      value={freight} onChange={(e) => setFreight(e.target.value)} />
+                  </div>
+                  <div>
+                    <label htmlFor="loading_amount" className="mb-1 block text-sm font-medium text-gray-700">Loading Charges</label>
+                    <input id="loading_amount" type="number" min="0" step="0.01" placeholder="0" className={inputClass}
+                      value={loading} onChange={(e) => setLoading(e.target.value)} />
+                  </div>
+                  <div>
+                    <label htmlFor="advance_adjusted" className="mb-1 block text-sm font-medium text-gray-700">Advance Adjusted</label>
+                    <input id="advance_adjusted" type="number" min="0" step="0.01" placeholder="0" className={inputClass}
+                      disabled={advanceAvailable <= 0 && !Number(advanceInput)}
+                      value={advanceInput === null ? String(round2(advanceValue)) : advanceInput} onChange={(e) => setAdvanceInput(e.target.value)} />
+                    <p className="mt-1 text-xs text-gray-400">
+                      {advanceAvailable > 0 ? <>Advance held for this site: <span className="font-medium text-gray-600">{formatRupees(advanceAvailable)}</span></> : 'No advance held for this site'}
+                    </p>
+                  </div>
+                </div>
+                <div className="grid gap-4 sm:grid-cols-3">
+                  <div>
                     <label className="mb-1 block text-sm font-medium text-gray-700">Received Amount</label>
                     <input type="number" min="0" step="0.01" placeholder="0" className={inputClass}
                       value={received} onChange={(e) => setReceived(e.target.value)} />
-                    <button type="button" onClick={() => setReceived(String(actual))} className="mt-1 text-xs text-primary-600 hover:underline">Received in full</button>
+                    <button type="button" onClick={() => setReceived(String(round2(Math.max(0, billTotal - advanceValue))))} className="mt-1 text-xs text-primary-600 hover:underline">Received in full</button>
                   </div>
                   <div>
                     <label className="mb-1 block text-sm font-medium text-gray-700">Payment Method</label>
@@ -480,7 +529,11 @@ export default function ReturnFormPage() {
                 {discount !== 0 && (
                   <div className="flex justify-between"><dt className="text-gray-500">{discount > 0 ? 'Discount' : 'Extra'}</dt><dd className="tabular-nums text-gray-700">{discount > 0 ? '− ' : '+ '}{formatRupees(Math.abs(discount))}</dd></div>
                 )}
-                <div className="flex justify-between font-medium"><dt className="text-gray-700">Discounted amount</dt><dd className="tabular-nums text-gray-900">{formatRupees(actual)}</dd></div>
+                <div className="flex justify-between"><dt className="text-gray-500">Discounted amount</dt><dd className="tabular-nums text-gray-700">{formatRupees(actual)}</dd></div>
+                {freightValue > 0 && <div className="flex justify-between"><dt className="text-gray-500">Freight</dt><dd className="tabular-nums text-gray-700">+ {formatRupees(freightValue)}</dd></div>}
+                {loadingValue > 0 && <div className="flex justify-between"><dt className="text-gray-500">Loading</dt><dd className="tabular-nums text-gray-700">+ {formatRupees(loadingValue)}</dd></div>}
+                <div className="flex justify-between font-medium"><dt className="text-gray-700">Bill total</dt><dd className="tabular-nums text-gray-900">{formatRupees(billTotal)}</dd></div>
+                {advanceValue > 0 && <div className="flex justify-between"><dt className="text-gray-500">Advance</dt><dd className="tabular-nums text-green-700">− {formatRupees(advanceValue)}</dd></div>}
                 <div className="flex justify-between"><dt className="text-gray-500">Received</dt><dd className="tabular-nums text-green-700">− {formatRupees(collectedValue)}</dd></div>
                 <div className="flex items-baseline justify-between border-t border-gray-200 pt-2.5">
                   <dt className="font-medium text-gray-700">Balance due</dt>
@@ -494,7 +547,7 @@ export default function ReturnFormPage() {
         <div className="rounded-xl bg-white p-6 shadow-sm ring-1 ring-gray-200 flex justify-end">
           {mutation.error && <p className="mr-auto text-sm text-red-600">{apiErrorMessage(mutation.error)}</p>}
           <button type="button" onClick={onSubmit} disabled={mutation.isPending}
-            className="flex items-center gap-2 rounded-lg bg-primary-600 px-6 py-2.5 text-sm font-semibold text-white hover:bg-primary-700 disabled:opacity-60">
+            className="flex items-center gap-2 rounded-lg bg-red-600 px-6 py-2.5 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-60">
             {mutation.isPending && <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />}
             <Save className="h-4 w-4" /> {isEdit ? 'Save Changes' : 'Return Items'}
           </button>

@@ -131,7 +131,7 @@ export default function InvoiceDetailPage() {
       {/* Items */}
       <Card title="Items" className="mb-6" bodyClassName="p-0">
         <div className="overflow-x-auto">
-          <table className="stack-table w-full text-sm">
+          <table className="scroll-table w-full text-sm">
             <thead className="border-b border-gray-100 bg-gray-50/60">
               <tr>
                 <th className={th}>Item</th><th className={th}>Period</th>
@@ -175,7 +175,7 @@ export default function InvoiceDetailPage() {
       {/* Payments */}
       <Card title="Payments" bodyClassName="p-0">
         <div className="overflow-x-auto">
-          <table className="stack-table w-full text-sm">
+          <table className="scroll-table w-full text-sm">
             <thead className="border-b border-gray-100 bg-gray-50/60">
               <tr><th className={th}>Receipt #</th><th className={th}>Date</th><th className={th}>Method</th><th className={th}>Reference</th><th className={thRight}>Amount</th></tr>
             </thead>

@@ -30,6 +30,10 @@ class DashboardController extends Controller
     /** Everything the dashboard shows, in one request. */
     public function stats(Request $request): JsonResponse
     {
+        if ($request->user()->isOperationsOnly()) {
+            return response()->json(['message' => 'Use the operations dashboard.'], 403);
+        }
+
         $today = today();
         $monthStart = $today->copy()->startOfMonth();
         $openPeriods = $this->openPeriodsWithRunningRent($today);
@@ -59,6 +63,78 @@ class DashboardController extends Controller
             'low_stock' => $this->lowStock(),
             'recent' => $this->recentActivity(),
         ]);
+    }
+
+    /**
+     * The Operations User's dashboard: no money, just what is out at sites and for how long,
+     * so long-running equipment can be followed up for return.
+     */
+    public function operations(): JsonResponse
+    {
+        $today = today();
+        $monthStart = $today->copy()->startOfMonth();
+
+        $running = RentalPeriod::where('status', 'OPEN')->whereNull('rental_end_date')
+            ->with(['customer:id,name,phone', 'project:id,name,code', 'product:id,name,code,unit_of_measure',
+                'sourceDispatchDetail:id,dispatch_id,expected_return_date', 'sourceDispatchDetail.dispatch:id,dispatch_number'])
+            ->get()
+            ->map(fn (RentalPeriod $p) => [
+                'id' => $p->id,
+                'customer' => $p->customer?->only(['id', 'name', 'phone']),
+                'project' => $p->project?->only(['id', 'name', 'code']),
+                'product' => $p->product?->only(['id', 'name', 'code', 'unit_of_measure']),
+                'quantity' => (float) $p->quantity,
+                'start' => $p->rental_start_date->toDateString(),
+                'days' => max(1, $this->rentals->calculateDays($p->rental_start_date->toDateString(), $today->toDateString())),
+                'dispatch' => $p->sourceDispatchDetail?->dispatch?->only(['id', 'dispatch_number']),
+                'expected_return_date' => $p->sourceDispatchDetail?->expected_return_date?->toDateString(),
+                // Days past the expected return date; 0 when not yet due or no date was given.
+                'overdue_days' => $p->sourceDispatchDetail?->expected_return_date?->lt($today)
+                    ? (int) $p->sourceDispatchDetail->expected_return_date->diffInDays($today)
+                    : 0,
+            ])
+            ->sortByDesc('days')
+            ->values();
+
+        return response()->json([
+            'kpis' => [
+                'equipment_at_sites' => (float) InventoryBalance::where('location_type', 'PROJECT')->sum('quantity_on_hand'),
+                'sites_with_equipment' => $running->pluck('project.id')->unique()->count(),
+                'dispatches_this_month' => Dispatch::where('status', 'POSTED')->whereDate('dispatch_date', '>=', $monthStart)->count(),
+                'returns_this_month' => EquipmentReturn::where('status', 'POSTED')->whereDate('return_date', '>=', $monthStart)->count(),
+            ],
+            'running' => $running,
+            'recent_dispatches' => Dispatch::with(['customer:id,name', 'project:id,name'])
+                ->withSum('dispatchDetails as quantity', 'quantity')->withCount('dispatchDetails as lines')
+                ->where('status', 'POSTED')->latest('dispatch_date')->latest('id')->take(6)
+                ->get(['id', 'dispatch_number', 'dispatch_date', 'customer_id', 'project_id', 'status', 'is_verified'])
+                ->map(fn (Dispatch $d) => $this->recentMovement($d->id, $d->dispatch_number, $d->dispatch_date, $d, $d->is_verified)),
+            'recent_returns' => EquipmentReturn::with(['customer:id,name', 'project:id,name'])
+                ->withSum('returnDetails as quantity', 'quantity_returned')->withCount('returnDetails as lines')
+                ->where('status', 'POSTED')->latest('return_date')->latest('id')->take(6)
+                ->get(['id', 'return_number', 'return_date', 'customer_id', 'project_id', 'status', 'is_verified'])
+                ->map(fn (EquipmentReturn $r) => $this->recentMovement($r->id, $r->return_number, $r->return_date, $r, $r->is_verified)),
+        ]);
+    }
+
+    /**
+     * One row of the operations dashboard's recent dispatches / returns.
+     *
+     * @return array<string, mixed>
+     */
+    private function recentMovement(int $id, string $number, Carbon $date, Dispatch|EquipmentReturn $doc, bool $verified): array
+    {
+        return [
+            'id' => $id,
+            'number' => $number,
+            'date' => $date->toDateString(),
+            'customer' => $doc->customer?->name,
+            'project' => $doc->project?->name,
+            'quantity' => (float) $doc->quantity,
+            'lines' => (int) $doc->lines,
+            'status' => $doc->status,
+            'is_verified' => $verified,
+        ];
     }
 
     /** Open rental periods with the rent they have earned so far at standard rates (incl. tax). */

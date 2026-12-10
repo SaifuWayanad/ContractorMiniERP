@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
-import { Outlet, NavLink, useLocation, useNavigate } from 'react-router-dom'
+import { Navigate, Outlet, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import {
-  LayoutDashboard, Tag, Package, Users, MapPin, Truck, User, FolderOpen,
+  LayoutDashboard, Tag, Package, Users, Truck, User, FolderOpen,
   Warehouse, ArrowDownToLine, MoveHorizontal, AlertTriangle, Wrench,
   BarChart3, Settings, LogOut, ChevronDown,
   ChevronRight, Menu, X, Receipt, ClipboardList,
 } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
+import { canOpenPath, homePath, isOperationsOnly } from '../utils/access'
 import { cn } from '../utils/cn'
 
 const navGroups = [
@@ -15,15 +16,14 @@ const navGroups = [
     items: [{ label: 'Dashboard', path: '/dashboard', icon: LayoutDashboard }],
   },
   {
-    label: 'Masters',
+    label: 'Operations',
     items: [
-      { label: 'Categories', path: '/masters/categories', icon: Tag },
-      { label: 'Products', path: '/masters/products', icon: Package },
       { label: 'Customers', path: '/masters/customers', icon: Users },
-      { label: 'Locations', path: '/masters/locations', icon: MapPin },
-      { label: 'Vehicles', path: '/masters/vehicles', icon: Truck },
-      { label: 'Operators', path: '/masters/operators', icon: User },
-      { label: 'Projects', path: '/masters/projects', icon: FolderOpen },
+      { label: 'Dispatches', path: '/dispatches', icon: ClipboardList },
+      { label: 'Returns', path: '/returns', icon: MoveHorizontal },
+      { label: 'Receipts', path: '/payments', icon: Receipt },
+      { label: 'Transfers', path: '/transfers', icon: MoveHorizontal },
+      { label: 'Damages', path: '/damages', icon: AlertTriangle },
     ],
   },
   {
@@ -34,17 +34,19 @@ const navGroups = [
     ],
   },
   {
-    label: 'Operations',
-    items: [
-      { label: 'Dispatches', path: '/dispatches', icon: ClipboardList },
-      { label: 'Returns', path: '/returns', icon: MoveHorizontal },
-      { label: 'Transfers', path: '/transfers', icon: MoveHorizontal },
-      { label: 'Damages', path: '/damages', icon: AlertTriangle },
-    ],
-  },
-  {
     label: null,
     items: [{ label: 'Reports', path: '/reports', icon: BarChart3 }],
+  },
+  {
+    label: 'Masters',
+    items: [
+      { label: 'Categories', path: '/masters/categories', icon: Tag },
+      { label: 'Products', path: '/masters/products', icon: Package },
+      { label: 'Warehouses', path: '/masters/locations', icon: Warehouse },
+      { label: 'Vehicles', path: '/masters/vehicles', icon: Truck },
+      { label: 'Operators', path: '/masters/operators', icon: User },
+      { label: 'Projects', path: '/masters/projects', icon: FolderOpen },
+    ],
   },
   {
     label: 'Admin',
@@ -133,6 +135,11 @@ export default function AppLayout() {
     return () => document.removeEventListener('mousedown', close)
   }, [profileOpen])
 
+  // Operations Users see only their dashboard and the Operations section.
+  const visibleGroups = isOperationsOnly(user)
+    ? navGroups.filter((g) => g.label === 'Operations' || g.items.some((i) => i.path === '/dashboard'))
+    : navGroups
+
   const handleLogout = async () => {
     await logout()
     navigate('/login')
@@ -171,7 +178,7 @@ export default function AppLayout() {
 
         {/* Nav */}
         <nav className="flex-1 overflow-y-auto scrollbar-thin px-3 py-4 space-y-0.5">
-          {navGroups.map((group, i) => (
+          {visibleGroups.map((group, i) => (
             <NavGroup key={i} group={group} collapsed={collapsed} setCollapsed={setCollapsed} />
           ))}
         </nav>
@@ -204,7 +211,7 @@ export default function AppLayout() {
           >
             <Menu className="h-5 w-5" />
           </button>
-          <NavLink to="/dashboard" className="flex items-center gap-2 lg:hidden">
+          <NavLink to={homePath(user)} className="flex items-center gap-2 lg:hidden">
             <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary-600"><Truck className="h-4 w-4 text-white" /></span>
             <span className="font-bold text-gray-900">Rentivo</span>
           </NavLink>
@@ -236,7 +243,7 @@ export default function AppLayout() {
 
         {/* Content */}
         <main className="flex-1 overflow-y-auto overflow-x-hidden p-4 sm:p-6">
-          <Outlet />
+          {canOpenPath(user, location.pathname) ? <Outlet /> : <Navigate to={homePath(user)} replace />}
         </main>
       </div>
     </div>

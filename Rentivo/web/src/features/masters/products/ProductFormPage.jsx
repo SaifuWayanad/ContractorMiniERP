@@ -186,7 +186,7 @@ export default function ProductFormPage() {
               <Plus className="h-3.5 w-3.5" /> Add Scenario
             </button>
           </div>
-          <table className="stack-table w-full text-sm">
+          <table className="scroll-table w-full text-sm">
             <thead className="bg-gray-50 border-b border-gray-100">
               <tr>
                 <th className="px-4 py-3 text-left text-xs font-semibold uppercase text-gray-500 min-w-[16rem]">Scenario</th>

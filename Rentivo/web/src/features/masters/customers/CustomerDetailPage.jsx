@@ -6,10 +6,13 @@ import {
 } from 'lucide-react'
 import { get, put } from '../../../services/apiClient'
 import StatusBadge from '../../../components/StatusBadge/StatusBadge'
+import { verifiedStatus } from '../../../utils/verification'
 import Modal from '../../../components/Modal/Modal'
 import { Card, InfoRow } from '../../../components/DetailCard/DetailCard'
 import { cn } from '../../../utils/cn'
 import { apiErrorMessage, formatDate, formatNumber, formatRupees } from '../../../utils/format'
+import ReceiptModal from '../../payments/ReceiptModal'
+import ReceiptVerification from '../../payments/ReceiptVerification'
 
 const TABS = ['Projects', 'Equipment', 'Dispatches', 'Returns', 'Invoices', 'Payments']
 const LIST = { per_page: 200 }
@@ -23,7 +26,7 @@ const notSet = <span className="text-gray-400">Not set</span>
 function Table({ head, children, empty, isEmpty, loading }) {
   return (
     <div className="overflow-x-auto">
-      <table className="stack-table w-full text-sm">
+      <table className="scroll-table w-full text-sm">
         <thead className="border-b border-gray-100 bg-gray-50/60"><tr>{head}</tr></thead>
         <tbody className="divide-y divide-gray-100">
           {loading && <tr><td colSpan={20} className="px-5 py-10 text-center text-sm text-gray-400">Loading…</td></tr>}
@@ -53,6 +56,7 @@ export default function CustomerDetailPage() {
   const qc = useQueryClient()
   const [activeTab, setActiveTab] = useState('Projects')
   const [pendingStatus, setPendingStatus] = useState(null)
+  const [receiptOpen, setReceiptOpen] = useState(false)
 
   const { data, isLoading } = useQuery({ queryKey: ['customer', id], queryFn: () => get(`/customers/${id}`) })
   const projectsQ = useQuery({ queryKey: ['projects', 'customer', id], queryFn: () => get('/projects', { ...LIST, customer_id: id }) })
@@ -98,6 +102,8 @@ export default function CustomerDetailPage() {
   const discount = standard - invoiced
   const collected = invoices.reduce((sum, i) => sum + Number(i.amount_paid), 0)
   const outstanding = invoiced - collected
+  // Receipt money not yet applied to any invoice.
+  const advance = payments.filter((p) => p.status === 'POSTED').reduce((sum, p) => sum + Number(p.amount) - Number(p.allocated_amount ?? 0), 0)
   const creditLimit = Number(c.credit_limit) || 0
   const creditUsed = creditLimit > 0 ? Math.min(100, (outstanding / creditLimit) * 100) : 0
 
@@ -149,6 +155,10 @@ export default function CustomerDetailPage() {
               <a.icon className="h-4 w-4" /> {a.label}
             </button>
           ))}
+          <button onClick={() => setReceiptOpen(true)}
+            className="flex items-center gap-1.5 rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">
+            <Receipt className="h-4 w-4" /> Add Receipt
+          </button>
           <button onClick={() => navigate(`/masters/customers/${id}/edit`)}
             className="flex items-center gap-1.5 rounded-lg bg-primary-600 px-4 py-2 text-sm font-semibold text-white hover:bg-primary-700">
             <Pencil className="h-4 w-4" /> Edit
@@ -190,6 +200,9 @@ export default function CustomerDetailPage() {
               <dt className="font-medium text-gray-700">Outstanding</dt>
               <dd className={cn('text-lg font-bold tabular-nums', outstanding > 0 ? 'text-amber-700' : 'text-gray-900')}>{formatRupees(outstanding)}</dd>
             </div>
+            {advance > 0 && (
+              <div className="flex justify-between"><dt className="text-gray-500">Advance held</dt><dd className="tabular-nums font-medium text-primary-700">{formatRupees(advance)}</dd></div>
+            )}
           </dl>
           <div className="mt-5 space-y-3 border-t border-gray-100 pt-4 text-sm">
             <div>
@@ -259,7 +272,8 @@ export default function CustomerDetailPage() {
       )}
 
       {activeTab === 'Dispatches' && (
-        <Card title="Dispatches" bodyClassName="p-0">
+        <Card title="Dispatches" bodyClassName="p-0"
+          actions={<Link to={`/dispatches/new?customer_id=${c.id}`} className="flex items-center gap-1 text-sm font-medium text-green-600 hover:underline"><Plus className="h-4 w-4" /> New Dispatch</Link>}>
           <Table loading={dispatchesQ.isLoading} isEmpty={dispatches.length === 0} empty="No dispatches yet"
             head={<><th className={th}>Dispatch #</th><th className={th}>Date</th><th className={th}>Project</th><th className={th}>Status</th><th className="w-10" /></>}>
             {dispatches.map((d) => (
@@ -267,7 +281,7 @@ export default function CustomerDetailPage() {
                 <td className={cn(td, 'font-medium text-primary-600')}>{d.dispatch_number}</td>
                 <td className={td}>{formatDate(d.dispatch_date)}</td>
                 <td className={td}>{d.project?.name}</td>
-                <td className={td}><StatusBadge status={d.status} /></td>
+                <td className={td}><StatusBadge status={verifiedStatus(d)} /></td>
                 <td className="pr-5 text-gray-300"><ArrowRight className="h-4 w-4" /></td>
               </tr>
             ))}
@@ -276,7 +290,8 @@ export default function CustomerDetailPage() {
       )}
 
       {activeTab === 'Returns' && (
-        <Card title="Returns" bodyClassName="p-0">
+        <Card title="Returns" bodyClassName="p-0"
+          actions={<Link to={`/returns/new?customer_id=${c.id}`} className="flex items-center gap-1 text-sm font-medium text-red-600 hover:underline"><Plus className="h-4 w-4" /> New Return</Link>}>
           <Table loading={returnsQ.isLoading} isEmpty={returns.length === 0} empty="No returns yet"
             head={<>
               <th className={th}>Return #</th><th className={th}>Date</th><th className={th}>Project</th>
@@ -293,7 +308,7 @@ export default function CustomerDetailPage() {
                   <td className={cn(tdRight, 'font-medium')}>{r.actual_amount !== null ? formatRupees(r.actual_amount) : '—'}</td>
                   <td className={cn(tdRight, 'text-green-700')}>{paid !== null ? formatRupees(paid) : '—'}</td>
                   <td className={cn(tdRight, balance > 0 ? 'font-semibold text-amber-700' : 'text-gray-400')}>{balance !== null ? formatRupees(balance) : '—'}</td>
-                  <td className={td}><StatusBadge status={r.status} /></td>
+                  <td className={td}><StatusBadge status={verifiedStatus(r)} /></td>
                 </tr>
               )
             })}
@@ -328,11 +343,12 @@ export default function CustomerDetailPage() {
       )}
 
       {activeTab === 'Payments' && (
-        <Card title="Payments" bodyClassName="p-0">
+        <Card title="Payments" bodyClassName="p-0"
+          actions={<button onClick={() => setReceiptOpen(true)} className="flex items-center gap-1 text-sm font-medium text-primary-600 hover:underline"><Plus className="h-4 w-4" /> Add Receipt</button>}>
           <Table loading={paymentsQ.isLoading} isEmpty={payments.length === 0} empty="No payments received yet"
             head={<>
               <th className={th}>Receipt #</th><th className={th}>Date</th><th className={th}>Method</th><th className={th}>Reference</th>
-              <th className={thRight}>Amount</th><th className={th}>Status</th>
+              <th className={th}>Project</th><th className={th}>Applied To</th><th className={thRight}>Amount</th><th className={thRight}>Advance</th><th className={th}>Status</th><th className="w-24" />
             </>}>
             {payments.map((p) => (
               <tr key={p.id} className="hover:bg-gray-50/50">
@@ -340,13 +356,19 @@ export default function CustomerDetailPage() {
                 <td className={td}>{formatDate(p.payment_date)}</td>
                 <td className={td}>{p.payment_method}</td>
                 <td className={cn(td, 'text-gray-500')}>{p.reference_number || '—'}</td>
+                <td className={cn(td, 'text-gray-600')}>{p.project?.name ?? <span className="text-gray-400">All</span>}</td>
+                <td className={cn(td, 'text-gray-600')}>{(p.payment_allocations ?? []).map((a) => a.invoice?.invoice_number).filter(Boolean).join(', ') || '—'}</td>
                 <td className={cn(tdRight, 'font-medium text-green-700')}>{formatRupees(p.amount)}</td>
-                <td className={td}><StatusBadge status={p.status} /></td>
+                <td className={cn(tdRight, Number(p.amount) - Number(p.allocated_amount ?? 0) > 0 ? 'text-primary-700' : 'text-gray-400')}>{formatRupees(Number(p.amount) - Number(p.allocated_amount ?? 0))}</td>
+                <td className={td}><StatusBadge status={verifiedStatus(p)} /></td>
+                <td className={cn(td, 'text-right')}><ReceiptVerification receipt={p} /></td>
               </tr>
             ))}
           </Table>
         </Card>
       )}
+
+      <ReceiptModal isOpen={receiptOpen} onClose={() => setReceiptOpen(false)} customer={c} projects={projects} />
 
       <Modal isOpen={!!pendingStatus} onClose={() => { setPendingStatus(null); statusMutation.reset() }}
         title={pendingStatus ? `${pendingStatus.label} – ${c.name}` : ''} confirmLabel={pendingStatus?.label}

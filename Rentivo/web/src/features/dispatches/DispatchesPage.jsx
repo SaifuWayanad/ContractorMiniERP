@@ -5,13 +5,15 @@ import { Plus, Eye } from 'lucide-react'
 import { get } from '../../services/apiClient'
 import DataTable from '../../components/DataTable/DataTable'
 import StatusBadge from '../../components/StatusBadge/StatusBadge'
+import { verifiedStatus } from '../../utils/verification'
+import { formatDate } from '../../utils/format'
 
 const columns = [
   { key: 'dispatch_number', label: 'Dispatch #' },
   { key: 'customer_name', label: 'Customer' },
   { key: 'project_name', label: 'Project' },
-  { key: 'dispatch_date', label: 'Date' },
-  { key: 'status', label: 'Status', render: (v) => <StatusBadge status={v} /> },
+  { key: 'dispatch_date', label: 'Date', render: (v) => formatDate(v) },
+  { key: 'status', label: 'Status', render: (v, row) => <StatusBadge status={verifiedStatus(row)} /> },
   { key: 'actions', label: '' },
 ]
 
@@ -40,7 +42,7 @@ export default function DispatchesPage() {
     <div>
       <div className="mb-6 flex items-center justify-between flex-wrap gap-3">
         <div><h1 className="text-2xl font-bold text-gray-900">Dispatches</h1><p className="mt-1 text-sm text-gray-500">Equipment dispatch records</p></div>
-        <button onClick={() => navigate('/dispatches/new')} className="flex items-center gap-2 rounded-lg bg-primary-600 px-4 py-2 text-sm font-semibold text-white hover:bg-primary-700">
+        <button onClick={() => navigate('/dispatches/new')} className="flex items-center gap-2 rounded-lg bg-green-600 px-4 py-2 text-sm font-semibold text-white hover:bg-green-700">
           <Plus className="h-4 w-4" /> New Dispatch
         </button>
       </div>

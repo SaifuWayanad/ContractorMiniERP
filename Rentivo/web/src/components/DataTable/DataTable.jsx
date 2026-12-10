@@ -23,6 +23,7 @@ export default function DataTable({
   onSearch,
   searchPlaceholder = 'Search…',
   actions,
+  onRowClick,
 }) {
   const [searchValue, setSearchValue] = useState('')
 
@@ -56,7 +57,7 @@ export default function DataTable({
 
       {/* Table */}
       <div className="overflow-x-auto">
-        <table className="stack-table w-full text-sm">
+        <table className="scroll-table w-full text-sm">
           <thead>
             <tr className="border-b border-gray-200 bg-gray-50">
               {columns.map((col) => (
@@ -82,7 +83,8 @@ export default function DataTable({
               </tr>
             ) : (
               data.map((row, rowIdx) => (
-                <tr key={row.id ?? rowIdx} className="hover:bg-gray-50 transition-colors">
+                <tr key={row.id ?? rowIdx} onClick={onRowClick ? () => onRowClick(row) : undefined}
+                  className={cn('hover:bg-gray-50 transition-colors', onRowClick && 'cursor-pointer')}>
                   {columns.map((col) => (
                     <td key={col.key} className="px-4 py-3 text-gray-700">
                       {col.render ? col.render(row[col.key], row) : row[col.key] ?? '—'}

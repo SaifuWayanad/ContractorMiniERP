@@ -152,7 +152,7 @@ export default function TransferFormPage() {
           {lines.length === 0 && fromProjectId ? (
             <p className="px-6 py-8 text-center text-sm text-gray-400">No equipment is currently out at this project</p>
           ) : (
-            <table className="stack-table w-full text-sm">
+            <table className="scroll-table w-full text-sm">
               <thead className="bg-gray-50 border-b border-gray-100">
                 <tr>
                   <th className="w-10 px-4 py-3" />
@@ -200,7 +200,7 @@ export default function TransferFormPage() {
         <div className="rounded-xl bg-white p-6 shadow-sm ring-1 ring-gray-200 flex justify-end">
           {mutation.error && <p className="mr-auto text-sm text-red-600">{apiErrorMessage(mutation.error)}</p>}
           <button type="button" onClick={onSubmit} disabled={mutation.isPending}
-            className="flex items-center gap-2 rounded-lg bg-primary-600 px-6 py-2.5 text-sm font-semibold text-white hover:bg-primary-700 disabled:opacity-60">
+            className="flex items-center gap-2 rounded-lg bg-blue-600 px-6 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-60">
             {mutation.isPending && <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />}
             <Save className="h-4 w-4" /> Transfer Items
           </button>
