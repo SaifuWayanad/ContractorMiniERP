@@ -2,12 +2,16 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\Verifiable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Dispatch extends Model
 {
+    use Verifiable;
+
     protected $fillable = [
         'dispatch_number',
         'customer_id',
@@ -80,5 +84,11 @@ class Dispatch extends Model
     public function postedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'posted_by');
+    }
+
+    /** The advance received with this dispatch (a receipt kept as the customer's credit). */
+    public function advancePayment(): HasOne
+    {
+        return $this->hasOne(Payment::class)->where('status', 'POSTED');
     }
 }

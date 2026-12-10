@@ -13,6 +13,7 @@ class CompanyProfile extends Model
         'address',
         'tax_number',
         'phone',
+        'gpay_number',
         'email',
         'logo_path',
         'invoice_footer',

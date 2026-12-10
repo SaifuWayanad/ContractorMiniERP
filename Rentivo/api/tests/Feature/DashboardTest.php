@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Category;
 use App\Models\Customer;
+use App\Models\DispatchDetail;
 use App\Models\InventoryBalance;
 use App\Models\Location;
 use App\Models\Product;
@@ -12,6 +13,7 @@ use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
+use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
 class DashboardTest extends TestCase
@@ -88,6 +90,52 @@ class DashboardTest extends TestCase
             ->assertJsonPath('sites.0.name', 'Site 1')
             ->assertJsonPath('sites.0.days', 11)
             ->assertJsonCount(3, 'recent');
+    }
+
+    public function test_operations_dashboard_lists_equipment_still_out_with_days_running(): void
+    {
+        $this->getJson('/api/v1/dashboard/operations')
+            ->assertOk()
+            ->assertJsonCount(1, 'running')
+            ->assertJsonPath('running.0.quantity', 6)
+            ->assertJsonPath('running.0.days', 11)
+            ->assertJsonPath('running.0.project.name', 'Site 1')
+            ->assertJsonPath('running.0.customer.name', 'Arjun Menon')
+            ->assertJsonPath('running.0.dispatch.dispatch_number', fn ($n) => filled($n))
+            ->assertJsonPath('kpis.sites_with_equipment', 1)
+            ->assertJsonPath('recent_dispatches.0.quantity', 10)
+            ->assertJsonPath('recent_dispatches.0.customer', 'Arjun Menon')
+            ->assertJsonPath('recent_dispatches.0.is_verified', false)
+            ->assertJsonPath('recent_returns.0.quantity', 4)
+            ->assertJsonPath('recent_returns.0.project', 'Site 1')
+            ->assertJsonMissingPath('kpis.outstanding');
+    }
+
+    public function test_operations_dashboard_flags_equipment_past_its_expected_return_date(): void
+    {
+        DispatchDetail::query()->update(['expected_return_date' => '2026-11-27']);
+        $this->getJson('/api/v1/dashboard/operations')
+            ->assertJsonPath('running.0.expected_return_date', '2026-11-27')
+            ->assertJsonPath('running.0.overdue_days', 3);
+
+        DispatchDetail::query()->update(['expected_return_date' => '2026-12-05']);
+        $this->getJson('/api/v1/dashboard/operations')->assertJsonPath('running.0.overdue_days', 0);
+
+        DispatchDetail::query()->update(['expected_return_date' => null]);
+        $this->getJson('/api/v1/dashboard/operations')
+            ->assertJsonPath('running.0.expected_return_date', null)
+            ->assertJsonPath('running.0.overdue_days', 0);
+    }
+
+    public function test_an_operations_only_user_gets_the_operations_dashboard_but_not_the_money_one(): void
+    {
+        Role::findOrCreate('Operations User', 'web');
+        $user = User::factory()->create();
+        $user->assignRole('Operations User');
+        Sanctum::actingAs($user);
+
+        $this->getJson('/api/v1/dashboard/stats')->assertForbidden();
+        $this->getJson('/api/v1/dashboard/operations')->assertOk();
     }
 
     public function test_top_items_respect_the_period(): void

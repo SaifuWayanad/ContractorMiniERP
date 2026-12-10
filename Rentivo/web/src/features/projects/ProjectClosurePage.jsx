@@ -50,9 +50,9 @@ export default function ProjectClosurePage() {
             </div>
           </div>
 
-          <div className="rounded-xl bg-white shadow-sm ring-1 ring-gray-200 overflow-hidden">
+          <div className="rounded-xl bg-white shadow-sm ring-1 ring-gray-200 overflow-x-auto">
             <div className="border-b border-gray-200 px-6 py-4"><h3 className="font-semibold">Equipment Summary</h3></div>
-            <table className="stack-table w-full text-sm">
+            <table className="scroll-table w-full text-sm">
               <thead className="bg-gray-50 border-b border-gray-200">
                 <tr>
                   <th className="px-4 py-3 text-left text-xs font-semibold uppercase text-gray-500">Product</th>

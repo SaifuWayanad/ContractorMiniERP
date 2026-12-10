@@ -32,4 +32,19 @@ class User extends Authenticatable
             'password' => 'hashed',
         ];
     }
+
+    /**
+     * Whose only role is Operations User: they work in the Operations section and do not verify.
+     */
+    public function isOperationsOnly(): bool
+    {
+        $roles = $this->getRoleNames();
+
+        return $roles->isNotEmpty() && $roles->diff(['Operations User'])->isEmpty();
+    }
+
+    public function canVerify(): bool
+    {
+        return ! $this->isOperationsOnly();
+    }
 }

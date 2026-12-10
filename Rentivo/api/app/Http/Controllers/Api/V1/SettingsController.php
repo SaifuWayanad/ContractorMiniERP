@@ -25,6 +25,7 @@ class SettingsController extends Controller
             'address' => ['nullable', 'string', 'max:1000'],
             'tax_number' => ['nullable', 'string', 'max:50'],
             'phone' => ['nullable', 'string', 'max:50'],
+            'gpay_number' => ['nullable', 'string', 'max:50'],
             'email' => ['nullable', 'email', 'max:255'],
             'invoice_footer' => ['nullable', 'string', 'max:1000'],
         ]);

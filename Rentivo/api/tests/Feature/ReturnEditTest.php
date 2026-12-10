@@ -104,6 +104,31 @@ class ReturnEditTest extends TestCase
         $this->postJson('/api/v1/returns/quote', [...$quote, 'exclude_return_id' => $returnId])->assertOk()->assertJsonPath('total', 900);
     }
 
+    public function test_a_return_can_be_verified_revoked_and_loses_its_verification_when_edited(): void
+    {
+        $detailId = $this->dispatch(10);
+        $returnId = $this->postJson('/api/v1/returns', $this->payload($detailId, 4))->assertCreated()->json('id');
+
+        $this->postJson("/api/v1/returns/{$returnId}/verify")
+            ->assertOk()
+            ->assertJsonPath('is_verified', true)
+            ->assertJsonPath('verified_by.id', auth()->id())
+            ->assertJsonPath('status', 'POSTED');
+        $this->postJson("/api/v1/returns/{$returnId}/verify")->assertUnprocessable();
+        $this->getJson("/api/v1/returns/{$returnId}")->assertJsonPath('verified_by.id', auth()->id());
+        $this->getJson('/api/v1/returns?verified=1')->assertJsonCount(1, 'data');
+
+        $this->postJson("/api/v1/returns/{$returnId}/unverify")
+            ->assertOk()
+            ->assertJsonPath('is_verified', false)
+            ->assertJsonPath('verified_at', null);
+        $this->postJson("/api/v1/returns/{$returnId}/unverify")->assertUnprocessable();
+
+        $this->postJson("/api/v1/returns/{$returnId}/verify")->assertOk();
+        $this->putJson("/api/v1/returns/{$returnId}", $this->payload($detailId, 3))->assertOk();
+        $this->getJson("/api/v1/returns/{$returnId}")->assertJsonPath('is_verified', false)->assertJsonPath('verified_by', null);
+    }
+
     public function test_return_is_locked_once_a_later_return_takes_the_rest(): void
     {
         $detailId = $this->dispatch(10);

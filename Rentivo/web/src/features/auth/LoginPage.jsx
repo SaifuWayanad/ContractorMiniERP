@@ -4,6 +4,7 @@ import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Eye, EyeOff, Truck } from 'lucide-react'
+import { homePath } from '../../utils/access'
 import { useAuth } from '../../contexts/AuthContext'
 
 const schema = z.object({
@@ -27,8 +28,8 @@ export default function LoginPage() {
   const onSubmit = async (data) => {
     setError(null)
     try {
-      await login(data.email, data.password, data.remember)
-      navigate('/dashboard', { replace: true })
+      const { user } = await login(data.email, data.password, data.remember)
+      navigate(homePath(user), { replace: true })
     } catch (e) {
       setError(e.response?.data?.message ?? 'Invalid credentials')
     }

@@ -222,7 +222,7 @@ export default function ProductDetailPage() {
             )}>
             {sites.length ? (
               <div className="overflow-x-auto">
-                <table className="stack-table w-full text-sm">
+                <table className="scroll-table w-full text-sm">
                   <thead className="bg-gray-50 text-left text-xs font-semibold uppercase text-gray-500">
                     <tr>
                       <th className="px-5 py-2.5">Site / Customer</th>

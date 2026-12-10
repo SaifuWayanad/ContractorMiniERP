@@ -38,12 +38,12 @@ export default function LocationDetailPage() {
 
   if (isLoading) return <div className="animate-pulse h-8 w-48 rounded bg-gray-200" />
   const loc = data?.data ?? data
-  if (!loc) return <p className="text-gray-500">Location not found.</p>
+  if (!loc) return <p className="text-gray-500">Warehouse not found.</p>
 
   return (
     <div className="max-w-2xl">
       <nav className="mb-6 flex items-center gap-1.5 text-sm text-gray-500">
-        <button onClick={() => navigate('/masters/locations')} className="hover:text-gray-900">Locations</button>
+        <button onClick={() => navigate('/masters/locations')} className="hover:text-gray-900">Warehouses</button>
         <ChevronRight className="h-3.5 w-3.5" />
         <span className="text-gray-900">{loc.name}</span>
       </nav>
@@ -84,7 +84,7 @@ export default function LocationDetailPage() {
         </dl>
       </div>
 
-      <Modal isOpen={deleteOpen} onClose={() => setDeleteOpen(false)} title="Delete Location" confirmLabel="Delete" confirmVariant="danger" onConfirm={() => deleteMutation.mutate()} loading={deleteMutation.isPending}>
+      <Modal isOpen={deleteOpen} onClose={() => setDeleteOpen(false)} title="Delete Warehouse" confirmLabel="Delete" confirmVariant="danger" onConfirm={() => deleteMutation.mutate()} loading={deleteMutation.isPending}>
         <p className="text-sm text-gray-600">Are you sure you want to delete <span className="font-medium">{loc.name}</span>?</p>
         {deleteMutation.error && <p className="mt-3 text-sm text-red-600">{deleteMutation.error.response?.data?.message ?? 'Delete failed'}</p>}
       </Modal>

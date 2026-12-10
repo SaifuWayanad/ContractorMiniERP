@@ -19,6 +19,7 @@ class ReturnService
     public function __construct(
         private readonly InventoryService $inventoryService,
         private readonly RentalCalculationService $calculationService,
+        private readonly AdvanceService $advanceService,
     ) {}
 
     /**
@@ -263,10 +264,14 @@ class ReturnService
             }
         }
 
-        // Payments taken on this return must not also cover other invoices.
+        // The receipt collected on this return must not also cover other invoices. (Adjusted
+        // advances and other receipts can be shared: undoing only takes them off this invoice.)
         if ($return->invoice_id) {
             $paymentIds = Invoice::find($return->invoice_id)?->paymentAllocations()->pluck('payment_id') ?? collect();
             $shared = Payment::whereIn('id', $paymentIds)
+                ->where(fn ($q) => $q->where('return_id', $return->id)
+                    ->orWhere(fn ($legacy) => $legacy->whereNull('return_id')->whereNull('dispatch_id')
+                        ->where('notes', "Collected on return {$return->return_number}")))
                 ->whereHas('paymentAllocations', fn ($q) => $q->where('invoice_id', '!=', $return->invoice_id))
                 ->exists();
             if ($shared) {
@@ -307,11 +312,8 @@ class ReturnService
 
             if ($return->invoice_id && ($invoice = Invoice::find($return->invoice_id))) {
                 $numbers['invoice_number'] = $invoice->invoice_number;
-                $payments = Payment::whereIn('id', $invoice->paymentAllocations()->pluck('payment_id'))->get();
-                $numbers['receipt_number'] = $payments->first()?->receipt_number;
-
-                $invoice->paymentAllocations()->delete();
-                Payment::whereIn('id', $payments->pluck('id'))->delete();
+                // The receipt collected on this return goes; adjusted advances and later receipts become credit again.
+                $numbers['receipt_number'] = $this->advanceService->releaseFrom($invoice, $return);
                 foreach ($invoice->invoiceDetails as $invoiceDetail) {
                     $invoiceDetail->invoiceAllocations()->delete();
                 }
@@ -327,6 +329,7 @@ class ReturnService
                 'posted_at' => null,
                 'calculated_amount' => null,
                 'actual_amount' => null,
+                'advance_adjusted' => 0,
             ]);
 
             return $numbers;

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Http\Controllers\Concerns\HandlesVerification;
 use App\Http\Controllers\Controller;
 use App\Models\DamageDetail;
 use App\Models\Dispatch;
@@ -10,6 +11,7 @@ use App\Models\Operator;
 use App\Models\Product;
 use App\Models\RentalPeriod;
 use App\Models\ReturnDetail;
+use App\Services\AdvanceService;
 use App\Services\DispatchService;
 use App\Services\NumberingService;
 use Illuminate\Http\JsonResponse;
@@ -19,9 +21,12 @@ use Illuminate\Validation\ValidationException;
 
 class DispatchController extends Controller
 {
+    use HandlesVerification;
+
     public function __construct(
         private readonly DispatchService $dispatchService,
         private readonly NumberingService $numberingService,
+        private readonly AdvanceService $advanceService,
     ) {}
 
     public function index(Request $request): JsonResponse
@@ -31,6 +36,7 @@ class DispatchController extends Controller
             ->when($request->customer_id, fn ($q) => $q->where('customer_id', $request->customer_id))
             ->when($request->project_id, fn ($q) => $q->where('project_id', $request->project_id))
             ->when($request->status, fn ($q) => $q->where('status', $request->status))
+            ->when($request->has('verified'), fn ($q) => $q->where('is_verified', $request->boolean('verified')))
             ->when($request->from_date, fn ($q) => $q->where('dispatch_date', '>=', $request->from_date))
             ->when($request->to_date, fn ($q) => $q->where('dispatch_date', '<=', $request->to_date))
             ->orderBy('dispatch_date', 'desc')
@@ -55,6 +61,7 @@ class DispatchController extends Controller
 
             // Dispatches go straight out: stock moves and the rental starts on save.
             $this->dispatchService->post($dispatch->load(['dispatchDetails.product', 'project']), $request->user()->id);
+            $this->syncAdvance($dispatch, $validated, $request->user()->id);
 
             return $dispatch;
         });
@@ -160,7 +167,8 @@ class DispatchController extends Controller
         $dispatch->load([
             'customer', 'project', 'sourceLocation',
             'vehicle', 'operator', 'dispatchDetails.product', 'dispatchDetails.pricingScenario:id,name',
-            'createdBy:id,name', 'approvedBy:id,name', 'postedBy:id,name',
+            'createdBy:id,name', 'approvedBy:id,name', 'postedBy:id,name', 'verifiedBy:id,name',
+            'advancePayment:id,dispatch_id,receipt_number,amount,allocated_amount,payment_method,reference_number,payment_date',
         ]);
 
         return response()->json([
@@ -185,10 +193,12 @@ class DispatchController extends Controller
             $dispatch = Dispatch::whereKey($dispatch->id)->lockForUpdate()->firstOrFail();
             $this->dispatchService->unpost($dispatch->load('dispatchDetails'));
 
-            $dispatch->update($this->headerAttributes($validated));
+            // The contents change, so an earlier verification no longer applies.
+            $dispatch->update([...$this->headerAttributes($validated), 'is_verified' => false, 'verified_by' => null, 'verified_at' => null]);
             $this->syncDetails($dispatch, $validated['details']);
 
             $this->dispatchService->post($dispatch->fresh()->load(['dispatchDetails.product', 'project']), $request->user()->id);
+            $this->syncAdvance($dispatch->fresh(), $validated, $request->user()->id);
         });
 
         return response()->json($dispatch->fresh()->load(['customer:id,name', 'project:id,name', 'dispatchDetails.product:id,name,code']));
@@ -239,6 +249,22 @@ class DispatchController extends Controller
         return response()->json($dispatch->fresh()->load(['dispatchDetails.product:id,name,code']));
     }
 
+    /**
+     * Marks a posted dispatch as checked, recording who verified it and when.
+     */
+    public function verify(Request $request, Dispatch $dispatch): JsonResponse
+    {
+        return $this->verifyDocument($dispatch, $request->user(), 'dispatch');
+    }
+
+    /**
+     * Revokes a verification, taking the dispatch back to plain posted.
+     */
+    public function unverify(Request $request, Dispatch $dispatch): JsonResponse
+    {
+        return $this->unverifyDocument($dispatch, $request->user(), 'dispatch');
+    }
+
     public function cancel(Request $request, Dispatch $dispatch): JsonResponse
     {
         if ($dispatch->status === 'CANCELLED') {
@@ -248,6 +274,7 @@ class DispatchController extends Controller
         DB::transaction(function () use ($dispatch) {
             $this->dispatchService->unpost($dispatch->load('dispatchDetails'));
             $dispatch->update(['status' => 'CANCELLED']);
+            $this->advanceService->cancelDispatchAdvance($dispatch);
         });
 
         return response()->json($dispatch->fresh());
@@ -270,7 +297,31 @@ class DispatchController extends Controller
             'details.*.quantity' => ['required', 'numeric', 'min:0.001'],
             'details.*.expected_return_date' => ['nullable', 'date'],
             'details.*.remarks' => ['nullable', 'string'],
+            // Advance received with the dispatch; kept as the customer's credit for this site.
+            'advance_amount' => ['nullable', 'numeric', 'min:0'],
+            'advance_method' => ['nullable', 'in:CASH,BANK,UPI,CHEQUE,OTHER'],
+            'advance_reference' => ['nullable', 'string', 'max:100'],
         ]);
+    }
+
+    /**
+     * Saves the advance only when the form sent one, so older clients leave it untouched.
+     *
+     * @param  array<string, mixed>  $validated
+     */
+    private function syncAdvance(Dispatch $dispatch, array $validated, int $userId): void
+    {
+        if (! array_key_exists('advance_amount', $validated)) {
+            return;
+        }
+
+        $this->advanceService->syncDispatchAdvance(
+            $dispatch,
+            (float) ($validated['advance_amount'] ?? 0),
+            $validated['advance_method'] ?? 'CASH',
+            $validated['advance_reference'] ?? null,
+            $userId,
+        );
     }
 
     /**

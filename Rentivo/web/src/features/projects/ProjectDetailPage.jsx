@@ -2,13 +2,16 @@ import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import {
-  ArrowRight, Building2, CalendarDays, ChevronRight, ExternalLink, FileText, MapPin, Phone, User, UserRound, Warehouse,
+  Plus, ArrowRight, Building2, CalendarDays, ChevronRight, ExternalLink, FileText, MapPin, Phone, User, UserRound, Warehouse,
 } from 'lucide-react'
 import { get } from '../../services/apiClient'
 import StatusBadge from '../../components/StatusBadge/StatusBadge'
+import { verifiedStatus } from '../../utils/verification'
 import { Card, InfoRow } from '../../components/DetailCard/DetailCard'
 import { cn } from '../../utils/cn'
 import CloseProjectModal from './CloseProjectModal'
+import ReceiptModal from '../payments/ReceiptModal'
+import ReceiptVerification from '../payments/ReceiptVerification'
 import { formatDate, formatNumber, formatRupees } from '../../utils/format'
 
 const TABS = ['Overview', 'Equipment', 'Dispatches', 'Returns', 'Transfers', 'Invoices', 'Payments']
@@ -22,7 +25,7 @@ const tdRight = 'px-5 py-3 text-right tabular-nums whitespace-nowrap'
 function Table({ head, children, empty, isEmpty, loading }) {
   return (
     <div className="overflow-x-auto">
-      <table className="stack-table w-full text-sm">
+      <table className="scroll-table w-full text-sm">
         <thead className="border-b border-gray-100 bg-gray-50/60"><tr>{head}</tr></thead>
         <tbody className="divide-y divide-gray-100">
           {loading && <tr><td colSpan={20} className="px-5 py-10 text-center text-sm text-gray-400">Loading…</td></tr>}
@@ -49,6 +52,7 @@ export default function ProjectDetailPage() {
   const navigate = useNavigate()
   const [activeTab, setActiveTab] = useState('Overview')
   const [closeOpen, setCloseOpen] = useState(false)
+  const [receiptOpen, setReceiptOpen] = useState(false)
 
   const { data, isLoading } = useQuery({ queryKey: ['project', id], queryFn: () => get(`/projects/${id}`) })
   const equipmentQ = useQuery({ queryKey: ['dispatch-details-open', id], queryFn: () => get('/dispatch-details', { project_id: id }) })
@@ -103,7 +107,7 @@ export default function ProjectDetailPage() {
             <StatusBadge status={project.status} />
           </div>
           <p className="mt-1 text-sm text-gray-500">
-            {project.code} · <Link to={`/customers/${project.customer?.id}/360`} className="font-medium text-primary-600 hover:underline">{project.customer?.name}</Link>
+            {project.code} · <Link to={`/masters/customers/${project.customer?.id}`} className="font-medium text-primary-600 hover:underline">{project.customer?.name}</Link>
           </p>
         </div>
         <div className="flex flex-shrink-0 items-center gap-2">
@@ -115,6 +119,10 @@ export default function ProjectDetailPage() {
           )}
         </div>
       </div>
+
+      {project.customer && (
+        <ReceiptModal isOpen={receiptOpen} onClose={() => setReceiptOpen(false)} customer={project.customer} project={project} />
+      )}
 
       <CloseProjectModal isOpen={closeOpen} onClose={() => setCloseOpen(false)} project={project}
         equipment={equipment} counts={counts} invoiced={invoiced} collected={collected} />
@@ -147,7 +155,7 @@ export default function ProjectDetailPage() {
         <Card title="Project Details">
           <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
             <InfoRow icon={UserRound} label="Customer">
-              <Link to={`/customers/${project.customer?.id}/360`} className="font-medium text-primary-600 hover:underline">{project.customer?.name}</Link>
+              <Link to={`/masters/customers/${project.customer?.id}`} className="font-medium text-primary-600 hover:underline">{project.customer?.name}</Link>
             </InfoRow>
             <InfoRow icon={Building2} label="Project Code">{project.code}</InfoRow>
             <InfoRow icon={CalendarDays} label="Start Date">{formatDate(project.start_date)}</InfoRow>
@@ -182,14 +190,19 @@ export default function ProjectDetailPage() {
       )}
 
       {activeTab === 'Dispatches' && (
-        <Card title="Dispatches" bodyClassName="p-0">
+        <Card title="Dispatches" bodyClassName="p-0"
+          actions={['ACTIVE', 'CLOSURE_IN_PROGRESS'].includes(project.status) && (
+            <Link to={`/dispatches/new?customer_id=${project.customer_id}&project_id=${project.id}`} className="flex items-center gap-1 text-sm font-medium text-green-600 hover:underline">
+              <Plus className="h-4 w-4" /> New Dispatch
+            </Link>
+          )}>
           <Table loading={dispatchesQ.isLoading} isEmpty={dispatches.length === 0} empty="No dispatches to this project yet"
             head={<><th className={th}>Dispatch #</th><th className={th}>Date</th><th className={th}>Status</th><th className="w-10" /></>}>
             {dispatches.map((d) => (
               <tr key={d.id} onClick={() => navigate(`/dispatches/${d.id}`)} className="cursor-pointer hover:bg-gray-50/50">
                 <td className={cn(td, 'font-medium text-primary-600')}>{d.dispatch_number}</td>
                 <td className={td}>{formatDate(d.dispatch_date)}</td>
-                <td className={td}><StatusBadge status={d.status} /></td>
+                <td className={td}><StatusBadge status={verifiedStatus(d)} /></td>
                 <td className="pr-5 text-gray-300"><ArrowRight className="h-4 w-4" /></td>
               </tr>
             ))}
@@ -198,7 +211,12 @@ export default function ProjectDetailPage() {
       )}
 
       {activeTab === 'Returns' && (
-        <Card title="Returns" bodyClassName="p-0">
+        <Card title="Returns" bodyClassName="p-0"
+          actions={equipment.length > 0 && (
+            <Link to={`/returns/new?customer_id=${project.customer_id}&project_id=${project.id}`} className="flex items-center gap-1 text-sm font-medium text-red-600 hover:underline">
+              <Plus className="h-4 w-4" /> New Return
+            </Link>
+          )}>
           <Table loading={returnsQ.isLoading} isEmpty={returns.length === 0} empty="No returns from this project yet"
             head={<>
               <th className={th}>Return #</th><th className={th}>Date</th>
@@ -216,7 +234,7 @@ export default function ProjectDetailPage() {
                   <td className={cn(tdRight, 'font-medium')}>{r.actual_amount !== null ? formatRupees(r.actual_amount) : '—'}</td>
                   <td className={cn(tdRight, 'text-green-700')}>{paid !== null ? formatRupees(paid) : '—'}</td>
                   <td className={cn(tdRight, balance > 0 ? 'font-semibold text-amber-700' : 'text-gray-400')}>{balance !== null ? formatRupees(balance) : '—'}</td>
-                  <td className={td}><StatusBadge status={r.status} /></td>
+                  <td className={td}><StatusBadge status={verifiedStatus(r)} /></td>
                 </tr>
               )
             })}
@@ -273,11 +291,12 @@ export default function ProjectDetailPage() {
       )}
 
       {activeTab === 'Payments' && (
-        <Card title="Payments" bodyClassName="p-0">
+        <Card title="Payments" bodyClassName="p-0"
+          actions={<button onClick={() => setReceiptOpen(true)} className="flex items-center gap-1 text-sm font-medium text-primary-600 hover:underline"><Plus className="h-4 w-4" /> Add Receipt</button>}>
           <Table loading={paymentsQ.isLoading} isEmpty={payments.length === 0} empty="No payments against this project's invoices yet"
             head={<>
               <th className={th}>Receipt #</th><th className={th}>Date</th><th className={th}>Method</th><th className={th}>Reference</th>
-              <th className={thRight}>Amount</th><th className={th}>Status</th>
+              <th className={th}>Applied To</th><th className={thRight}>Amount</th><th className={th}>Status</th><th className="w-24" />
             </>}>
             {payments.map((p) => (
               <tr key={p.id} className="hover:bg-gray-50/50">
@@ -285,8 +304,10 @@ export default function ProjectDetailPage() {
                 <td className={td}>{formatDate(p.payment_date)}</td>
                 <td className={td}>{p.payment_method}</td>
                 <td className={cn(td, 'text-gray-500')}>{p.reference_number || '—'}</td>
+                <td className={cn(td, 'text-gray-600')}>{(p.payment_allocations ?? []).map((a) => a.invoice?.invoice_number).filter(Boolean).join(', ') || <span className="text-gray-400">Advance</span>}</td>
                 <td className={cn(tdRight, 'font-medium text-green-700')}>{formatRupees(p.amount)}</td>
-                <td className={td}><StatusBadge status={p.status} /></td>
+                <td className={td}><StatusBadge status={verifiedStatus(p)} /></td>
+                <td className={cn(td, 'text-right')}><ReceiptVerification receipt={p} /></td>
               </tr>
             ))}
           </Table>

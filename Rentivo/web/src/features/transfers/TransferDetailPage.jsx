@@ -55,9 +55,9 @@ export default function TransferDetailPage() {
           <div><span className="font-medium text-gray-600">Vehicle:</span> <span className="text-gray-900">{transfer.vehicle?.registration_number ?? '—'}</span></div>
         </div>
 
-        <div className="rounded-xl bg-white shadow-sm ring-1 ring-gray-200 overflow-hidden">
+        <div className="rounded-xl bg-white shadow-sm ring-1 ring-gray-200 overflow-x-auto">
           <div className="border-b border-gray-200 px-6 py-4"><h3 className="font-semibold text-gray-900">Line Items</h3></div>
-          <table className="stack-table w-full text-sm">
+          <table className="scroll-table w-full text-sm">
             <thead className="bg-gray-50 border-b border-gray-200">
               <tr>
                 <th className="px-4 py-3 text-left text-xs font-semibold uppercase text-gray-500">Product</th>
@@ -81,7 +81,7 @@ export default function TransferDetailPage() {
           <p className="mb-3 rounded-lg bg-red-50 px-4 py-2.5 text-sm text-red-700 ring-1 ring-red-200">{apiErrorMessage(actionMutation.error)}</p>
         )}
         <div className="flex items-center gap-3">
-          {canPost && <button onClick={() => actionMutation.mutate('post')} disabled={actionMutation.isPending} className="rounded-lg bg-green-600 px-4 py-2 text-sm font-semibold text-white hover:bg-green-700 disabled:opacity-60">Post Transfer</button>}
+          {canPost && <button onClick={() => actionMutation.mutate('post')} disabled={actionMutation.isPending} className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-60">Post Transfer</button>}
           {canCancel && <button onClick={() => actionMutation.mutate('cancel')} disabled={actionMutation.isPending} className="rounded-lg border border-red-300 px-4 py-2 text-sm font-medium text-red-600 hover:bg-red-50 disabled:opacity-60">Cancel</button>}
         </div>
       </div>

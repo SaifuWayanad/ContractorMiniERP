@@ -64,12 +64,12 @@ export default function LocationFormPage() {
   return (
     <div>
       <nav className="mb-6 flex items-center gap-1.5 text-sm text-gray-500">
-        <button onClick={() => navigate('/masters/locations')} className="hover:text-gray-900">Locations</button>
+        <button onClick={() => navigate('/masters/locations')} className="hover:text-gray-900">Warehouses</button>
         <ChevronRight className="h-3.5 w-3.5" />
-        <span className="text-gray-900">{isEdit ? 'Edit Location' : 'New Location'}</span>
+        <span className="text-gray-900">{isEdit ? 'Edit Warehouse' : 'New Warehouse'}</span>
       </nav>
 
-      <h1 className="mb-6 text-2xl font-bold text-gray-900">{isEdit ? 'Edit Location' : 'New Location'}</h1>
+      <h1 className="mb-6 text-2xl font-bold text-gray-900">{isEdit ? 'Edit Warehouse' : 'New Warehouse'}</h1>
 
       <div className="rounded-xl bg-white p-6 shadow-sm ring-1 ring-gray-200">
         <form className="space-y-4">
@@ -93,7 +93,7 @@ export default function LocationFormPage() {
             <button type="button" onClick={handleSubmit((d) => mutation.mutate(d))} disabled={mutation.isPending}
               className="flex items-center gap-2 rounded-lg bg-primary-600 px-6 py-2.5 text-sm font-semibold text-white hover:bg-primary-700 disabled:opacity-60">
               {mutation.isPending && <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />}
-              <Save className="h-4 w-4" />{isEdit ? 'Update Location' : 'Create Location'}
+              <Save className="h-4 w-4" />{isEdit ? 'Update Warehouse' : 'Create Warehouse'}
             </button>
           </div>
         </form>

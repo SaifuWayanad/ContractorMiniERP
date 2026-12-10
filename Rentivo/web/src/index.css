@@ -38,99 +38,13 @@
 }
 
 /*
- * Phones: tables marked .stack-table show each row as a card. Each cell is labelled with its
- * column heading (data-label, filled in by utils/stackTables.js).
+ * Phones: tables marked .scroll-table keep their columns and scroll sideways (their wrapper has
+ * overflow-x-auto) instead of squeezing every column into the screen width.
  */
 @media (max-width: 767px) {
-  table.stack-table,
-  .stack-table > tbody,
-  .stack-table > tfoot,
-  .stack-table > tbody > tr,
-  .stack-table > tbody > tr > td {
-    display: block;
-    width: 100%;
-  }
-  .stack-table > thead {
-    display: none;
-  }
-  .stack-table > tbody > tr {
-    padding: 0.75rem 1rem;
-  }
-  .stack-table > tbody > tr > td {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: flex-end;
-    column-gap: 0.375rem;
-    row-gap: 0.125rem;
-    min-width: 0 !important;
-    width: 100% !important;
-    padding: 0.25rem 0 !important;
-    text-align: right !important;
-    white-space: normal !important;
-  }
-  .stack-table > tbody > tr > td::before {
-    content: attr(data-label);
-    flex-shrink: 0;
-    max-width: 45%;
-    margin-right: auto;
-    padding-right: 0.75rem;
-    text-align: left;
-    font-size: 0.6875rem;
-    font-weight: 600;
-    letter-spacing: 0.03em;
-    text-transform: uppercase;
-    color: rgb(107 114 128);
-  }
-  .stack-table > tbody > tr > td > * {
-    min-width: 0;
-  }
-  /* Form inputs take the remaining width of the row. */
-  .stack-table > tbody > tr > td > :is(input, select, textarea, div:has(> input), div:has(> button[type='button'])) {
-    flex: 1 1 0%;
-    max-width: 62%;
-  }
-  /* The first cell is the card title: full width, no label. */
-  .stack-table > tbody > tr > td:first-child {
-    display: block;
-    padding-bottom: 0.5rem !important;
-    text-align: left !important;
-  }
-  .stack-table > tbody > tr > td:first-child::before,
-  .stack-table > tbody > tr > td[data-label='']::before,
-  .stack-table > tbody > tr > td[colspan]::before {
-    display: none;
-  }
-  .stack-table > tbody > tr > td:first-child > :is(input, select, textarea, div) {
-    max-width: none !important;
-    width: 100%;
-  }
-  /* Cells without a heading (row actions) sit at the right of the card. */
-  .stack-table > tbody > tr > td[data-label=''] {
-    justify-content: flex-end;
-  }
-  .stack-table > tbody > tr > td:empty,
-  .stack-table > tfoot > tr > td:empty {
-    display: none !important;
-  }
-  .stack-table > tbody > tr > td[colspan] {
-    display: block;
-    text-align: center !important;
-  }
-  .stack-table > tfoot > tr {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.25rem 0.75rem;
-    padding: 0.75rem 1rem;
-  }
-  .stack-table > tfoot > tr > td {
-    display: block;
-    padding: 0 !important;
-    text-align: left;
-  }
-  .stack-table > tfoot > tr > td:last-child {
-    text-align: right;
+  .scroll-table > thead > tr > th,
+  .scroll-table > tbody > tr > td,
+  .scroll-table > tfoot > tr > td {
+    white-space: nowrap;
   }
 }

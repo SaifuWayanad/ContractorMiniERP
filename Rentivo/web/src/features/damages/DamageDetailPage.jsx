@@ -124,7 +124,7 @@ export default function DamageDetailPage() {
 
       <Card title="Damaged Items" bodyClassName="p-0">
         <div className="overflow-x-auto">
-          <table className="stack-table w-full text-sm">
+          <table className="scroll-table w-full text-sm">
             <thead className="border-b border-gray-100 bg-gray-50/60">
               <tr>
                 <th className={th}>Product</th><th className={th}>Dispatch</th><th className={thRight}>Qty</th>

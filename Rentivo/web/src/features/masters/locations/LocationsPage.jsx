@@ -48,20 +48,20 @@ export default function LocationsPage() {
     <div>
       <div className="mb-6 flex items-center justify-between flex-wrap gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Locations</h1>
+          <h1 className="text-2xl font-bold text-gray-900">Warehouses</h1>
           <p className="mt-1 text-sm text-gray-500">Manage warehouses and stores</p>
         </div>
         <button
           onClick={() => navigate('/masters/locations/new')}
           className="flex items-center gap-2 rounded-lg bg-primary-600 px-4 py-2 text-sm font-semibold text-white hover:bg-primary-700"
         >
-          <Plus className="h-4 w-4" /> Add Location
+          <Plus className="h-4 w-4" /> Add Warehouse
         </button>
       </div>
       <DataTable
         columns={columns} data={rows} loading={isLoading}
         pagination={data ? { page, perPage: 20, total: data.meta?.total ?? data.total ?? rows.length } : undefined}
-        onPageChange={setPage} onSearch={setSearch} searchPlaceholder="Search locations…"
+        onPageChange={setPage} onSearch={setSearch} searchPlaceholder="Search warehouses…"
       />
     </div>
   )

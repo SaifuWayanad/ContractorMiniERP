@@ -3,13 +3,16 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
   AlertTriangle, Ban, Building2, CalendarDays, CheckCircle2, ChevronRight, FileText, Lock,
-  MapPin, Pencil, Truck, User, UserRound, Warehouse,
+  MapPin, Pencil, ShieldCheck, ShieldOff, Wallet, Truck, User, UserRound, Warehouse,
 } from 'lucide-react'
 import { get, post } from '../../services/apiClient'
 import StatusBadge from '../../components/StatusBadge/StatusBadge'
 import Modal from '../../components/Modal/Modal'
 import { Card, InfoRow } from '../../components/DetailCard/DetailCard'
 import { apiErrorMessage, formatDate, formatDateTime, formatNumber, formatRupees } from '../../utils/format'
+import { verifiedStatus } from '../../utils/verification'
+import { canVerify as userCanVerify } from '../../utils/access'
+import { useAuth } from '../../contexts/AuthContext'
 
 /** Same formula as RentalCalculationService (INCLUSIVE day count). */
 const estimateLine = (detail, fromDate) => {
@@ -28,6 +31,7 @@ export default function DispatchDetailPage() {
   const navigate = useNavigate()
   const qc = useQueryClient()
   const [confirming, setConfirming] = useState(null)
+  const { user } = useAuth()
 
   const { data, isLoading } = useQuery({
     queryKey: ['dispatch', id],
@@ -65,6 +69,10 @@ export default function DispatchDetailPage() {
   // Older dispatches created under the approval workflow may still be unposted.
   const needsPosting = !isPosted && !isCancelled
   const canChange = !isCancelled && !dispatch.lock_reason
+  const isVerified = isPosted && dispatch.is_verified
+  const mayVerify = userCanVerify(user)
+  const canVerify = mayVerify && isPosted && !dispatch.is_verified
+  const canRevoke = mayVerify && isVerified
   const estimates = details.map((d) => estimateLine(d, dispatch.dispatch_date))
   const estimatedTotal = estimates.reduce((sum, e) => sum + (e?.amount ?? 0), 0)
   const hasAllEstimates = estimates.every(Boolean)
@@ -80,44 +88,19 @@ export default function DispatchDetailPage() {
       </nav>
 
       {/* Header */}
-      <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+      <div className="mb-6">
         <div>
           <div className="flex items-center gap-3">
             <h1 className="text-2xl font-bold tracking-tight text-gray-900">{dispatch.dispatch_number}</h1>
-            <StatusBadge status={dispatch.status} />
+            <StatusBadge status={verifiedStatus(dispatch)} />
           </div>
           <p className="mt-1 text-sm text-gray-500">
             Dispatch to <span className="font-medium text-gray-700">{dispatch.project?.name}</span> for{' '}
             <span className="font-medium text-gray-700">{dispatch.customer?.name}</span> · {formatDate(dispatch.dispatch_date)}
           </p>
         </div>
-        <div className="flex flex-shrink-0 items-center gap-2">
-          {canChange && (
-            <button type="button" onClick={() => setConfirming('cancel')} disabled={actionMutation.isPending}
-              className="flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:border-red-300 hover:bg-red-50 hover:text-red-600 disabled:opacity-60">
-              <Ban className="h-4 w-4" /> Cancel Dispatch
-            </button>
-          )}
-          {canChange && (
-            <button type="button" onClick={() => navigate(`/dispatches/${id}/edit`)}
-              className="flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">
-              <Pencil className="h-4 w-4" /> Edit
-            </button>
-          )}
-          {needsPosting && (
-            <button type="button" onClick={() => setConfirming('post')} disabled={actionMutation.isPending}
-              className="flex items-center gap-2 rounded-lg bg-green-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-green-700 disabled:opacity-60">
-              <CheckCircle2 className="h-4 w-4" /> Post Dispatch
-            </button>
-          )}
-        </div>
       </div>
 
-      {actionMutation.error && !confirming && (
-        <div className="mb-4 flex items-start gap-2 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700 ring-1 ring-red-200">
-          <AlertTriangle className="mt-0.5 h-4 w-4 flex-shrink-0" /> {apiErrorMessage(actionMutation.error)}
-        </div>
-      )}
 
       {/* Status */}
       <Card className="mb-6" bodyClassName="px-5 py-4">
@@ -135,6 +118,15 @@ export default function DispatchDetailPage() {
               {dispatch.posted_by?.name && <> · by {dispatch.posted_by.name}</>}
               {dispatch.posted_at && <> · {formatDateTime(dispatch.posted_at)}</>}
             </span>
+            {isVerified && (
+              <span className="flex items-center gap-1.5 font-medium text-green-700">
+                <ShieldCheck className="h-4 w-4" /> Verified
+                <span className="font-normal text-gray-500">
+                  {dispatch.verified_by?.name && <>by {dispatch.verified_by.name}</>}
+                  {dispatch.verified_at && <> · {formatDateTime(dispatch.verified_at)}</>}
+                </span>
+              </span>
+            )}
             {dispatch.lock_reason && (
               <span className="flex items-center gap-1.5 text-xs text-amber-700"><Lock className="h-3.5 w-3.5" /> {dispatch.lock_reason}</span>
             )}
@@ -151,7 +143,7 @@ export default function DispatchDetailPage() {
         <Card title="Details" className="lg:col-span-2">
           <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
             <InfoRow icon={UserRound} label="Customer">
-              {dispatch.customer ? <Link to={`/customers/${dispatch.customer.id}/360`} className="font-medium text-primary-600 hover:underline">{dispatch.customer.name}</Link> : '—'}
+              {dispatch.customer ? <Link to={`/masters/customers/${dispatch.customer.id}`} className="font-medium text-primary-600 hover:underline">{dispatch.customer.name}</Link> : '—'}
             </InfoRow>
             <InfoRow icon={Building2} label="Project">
               {dispatch.project ? (
@@ -172,6 +164,20 @@ export default function DispatchDetailPage() {
                   {operatorPhone && <div className="text-xs text-gray-500"><a href={`tel:${operatorPhone}`} className="hover:underline">{operatorPhone}</a></div>}
                 </>
               ) : <span className="text-gray-400">Not given</span>}
+            </InfoRow>
+            <InfoRow icon={Wallet} label="Advance Received">
+              {dispatch.advance_payment ? (
+                <>
+                  <span className="font-medium text-gray-900">{formatRupees(dispatch.advance_payment.amount)}</span>
+                  <div className="text-xs text-gray-500">
+                    {dispatch.advance_payment.receipt_number} · {dispatch.advance_payment.payment_method}
+                    {dispatch.advance_payment.reference_number && <> · {dispatch.advance_payment.reference_number}</>}
+                  </div>
+                  {Number(dispatch.advance_payment.allocated_amount) > 0 && (
+                    <div className="text-xs text-green-700">{formatRupees(dispatch.advance_payment.allocated_amount)} adjusted on a bill</div>
+                  )}
+                </>
+              ) : <span className="text-gray-400">None</span>}
             </InfoRow>
             {dispatch.remarks && <InfoRow icon={FileText} label="Remarks"><span className="whitespace-pre-line">{dispatch.remarks}</span></InfoRow>}
           </dl>
@@ -197,7 +203,7 @@ export default function DispatchDetailPage() {
       {/* Line items */}
       <Card title={`Line Items (${details.length})`} bodyClassName="p-0">
         <div className="overflow-x-auto">
-          <table className="stack-table w-full text-sm">
+          <table className="scroll-table w-full text-sm">
             <thead className="border-b border-gray-100 bg-gray-50/60">
               <tr className="text-xs font-semibold uppercase tracking-wide text-gray-500">
                 <th className="px-5 py-3 text-left">Product</th>
@@ -258,6 +264,48 @@ export default function DispatchDetailPage() {
         </div>
       </Card>
 
+      {actionMutation.error && !confirming && (
+        <div className="mt-6 flex items-start gap-2 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700 ring-1 ring-red-200">
+          <AlertTriangle className="mt-0.5 h-4 w-4 flex-shrink-0" /> {apiErrorMessage(actionMutation.error)}
+        </div>
+      )}
+
+      {/* Actions */}
+      {(canChange || needsPosting || canVerify || canRevoke) && (
+        <div className="mt-6 flex flex-wrap items-center justify-end gap-2 rounded-xl bg-white px-5 py-4 shadow-sm ring-1 ring-gray-200">
+          {canChange && (
+            <button type="button" onClick={() => setConfirming('cancel')} disabled={actionMutation.isPending}
+              className="flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:border-red-300 hover:bg-red-50 hover:text-red-600 disabled:opacity-60">
+              <Ban className="h-4 w-4" /> Cancel Dispatch
+            </button>
+          )}
+          {canChange && (
+            <button type="button" onClick={() => navigate(`/dispatches/${id}/edit`)}
+              className="flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">
+              <Pencil className="h-4 w-4" /> Edit
+            </button>
+          )}
+          {needsPosting && (
+            <button type="button" onClick={() => setConfirming('post')} disabled={actionMutation.isPending}
+              className="flex items-center gap-2 rounded-lg bg-green-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-green-700 disabled:opacity-60">
+              <CheckCircle2 className="h-4 w-4" /> Post Dispatch
+            </button>
+          )}
+          {canRevoke && (
+            <button type="button" onClick={() => setConfirming('unverify')} disabled={actionMutation.isPending}
+              className="flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:border-red-300 hover:bg-red-50 hover:text-red-600 disabled:opacity-60">
+              <ShieldOff className="h-4 w-4" /> Revoke Verification
+            </button>
+          )}
+          {canVerify && (
+            <button type="button" onClick={() => setConfirming('verify')} disabled={actionMutation.isPending}
+              className="flex items-center gap-2 rounded-lg bg-green-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-green-700 disabled:opacity-60">
+              <ShieldCheck className="h-4 w-4" /> Verify
+            </button>
+          )}
+        </div>
+      )}
+
       <Modal
         isOpen={confirming === 'post'}
         onClose={() => { setConfirming(null); actionMutation.reset() }}
@@ -274,6 +322,38 @@ export default function DispatchDetailPage() {
           </ul>
           {actionMutation.error && <p className="rounded-lg bg-red-50 px-3 py-2 text-red-700 ring-1 ring-red-200">{apiErrorMessage(actionMutation.error)}</p>}
         </div>
+      </Modal>
+
+      <Modal
+        isOpen={confirming === 'verify'}
+        onClose={() => { setConfirming(null); actionMutation.reset() }}
+        title="Verify this dispatch?"
+        confirmLabel="Verify"
+        onConfirm={() => actionMutation.mutate('verify')}
+        loading={actionMutation.isPending}
+      >
+        <p className="text-sm text-gray-600">
+          Confirm that <span className="font-medium text-gray-900">{dispatch.dispatch_number}</span> — {formatNumber(totalQuantity)} items to {dispatch.project?.name} — has been checked.
+          It will be marked verified in your name. Editing the dispatch later clears the verification.
+        </p>
+        {actionMutation.error && <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 ring-1 ring-red-200">{apiErrorMessage(actionMutation.error)}</p>}
+      </Modal>
+
+      <Modal
+        isOpen={confirming === 'unverify'}
+        onClose={() => { setConfirming(null); actionMutation.reset() }}
+        title="Revoke verification?"
+        confirmLabel="Revoke Verification"
+        confirmVariant="danger"
+        onConfirm={() => actionMutation.mutate('unverify')}
+        loading={actionMutation.isPending}
+      >
+        <p className="text-sm text-gray-600">
+          <span className="font-medium text-gray-900">{dispatch.dispatch_number}</span> will go back to Posted
+          {dispatch.verified_by && <> and the verification by {dispatch.verified_by.name ?? 'the verifier'} will be removed</>}.
+          Stock and rental charges are not affected. It can be verified again afterwards.
+        </p>
+        {actionMutation.error && <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 ring-1 ring-red-200">{apiErrorMessage(actionMutation.error)}</p>}
       </Modal>
 
       <Modal

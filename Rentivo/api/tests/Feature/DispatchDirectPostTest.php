@@ -15,8 +15,10 @@ use App\Models\ProductMovement;
 use App\Models\Project;
 use App\Models\RentalPeriod;
 use App\Models\User;
+use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
+use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
 class DispatchDirectPostTest extends TestCase
@@ -180,6 +182,79 @@ class DispatchDirectPostTest extends TestCase
         ]])->assertUnprocessable()->assertJsonValidationErrors(['details']);
 
         $this->assertSame(0, DispatchDetail::count());
+    }
+
+    public function test_a_posted_dispatch_can_be_verified_once_and_records_who_and_when(): void
+    {
+        Carbon::setTestNow('2026-12-08 10:30:00');
+        $id = $this->createDispatch(10);
+
+        $this->postJson("/api/v1/dispatches/{$id}/verify")
+            ->assertOk()
+            ->assertJsonPath('is_verified', true)
+            ->assertJsonPath('status', 'POSTED')
+            ->assertJsonPath('verified_by.id', auth()->id());
+
+        $dispatch = Dispatch::find($id);
+        $this->assertSame('2026-12-08 10:30:00', $dispatch->verified_at->toDateTimeString());
+        $this->postJson("/api/v1/dispatches/{$id}/verify")->assertUnprocessable();
+        $this->getJson('/api/v1/dispatches?verified=1')->assertJsonCount(1, 'data');
+        $this->getJson('/api/v1/dispatches?verified=0')->assertJsonCount(0, 'data');
+    }
+
+    public function test_editing_a_verified_dispatch_clears_the_verification(): void
+    {
+        $id = $this->createDispatch(10);
+        $this->postJson("/api/v1/dispatches/{$id}/verify")->assertOk();
+
+        $this->putJson("/api/v1/dispatches/{$id}", $this->payload(12))->assertOk();
+
+        $this->assertFalse(Dispatch::find($id)->is_verified);
+        $this->assertNull(Dispatch::find($id)->verified_by);
+    }
+
+    public function test_a_verification_can_be_revoked_and_the_dispatch_verified_again(): void
+    {
+        $id = $this->createDispatch(10);
+        $this->postJson("/api/v1/dispatches/{$id}/verify")->assertOk();
+
+        $this->postJson("/api/v1/dispatches/{$id}/unverify")
+            ->assertOk()
+            ->assertJsonPath('is_verified', false)
+            ->assertJsonPath('verified_by', null)
+            ->assertJsonPath('verified_at', null)
+            ->assertJsonPath('status', 'POSTED');
+
+        $this->postJson("/api/v1/dispatches/{$id}/unverify")->assertUnprocessable();
+        $this->postJson("/api/v1/dispatches/{$id}/verify")->assertOk()->assertJsonPath('is_verified', true);
+    }
+
+    public function test_an_operations_only_user_cannot_verify_or_revoke(): void
+    {
+        $id = $this->createDispatch(10);
+        $this->postJson("/api/v1/dispatches/{$id}/verify")->assertOk();
+
+        Role::findOrCreate('Operations User', 'web');
+        $operations = User::factory()->create();
+        $operations->assignRole('Operations User');
+        Sanctum::actingAs($operations);
+
+        $this->postJson("/api/v1/dispatches/{$id}/unverify")->assertForbidden();
+        $this->assertTrue(Dispatch::find($id)->is_verified);
+
+        // A second role lifts the restriction.
+        Role::findOrCreate('Approver', 'web');
+        $operations->assignRole('Approver');
+        $this->postJson("/api/v1/dispatches/{$id}/unverify")->assertOk();
+    }
+
+    public function test_a_cancelled_dispatch_cannot_be_verified(): void
+    {
+        $id = $this->createDispatch(10);
+        $this->postJson("/api/v1/dispatches/{$id}/cancel")->assertOk();
+
+        $this->postJson("/api/v1/dispatches/{$id}/verify")->assertUnprocessable();
+        $this->assertFalse(Dispatch::find($id)->is_verified);
     }
 
     private function payload(float $quantity): array

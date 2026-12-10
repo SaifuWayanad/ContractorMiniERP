@@ -2,12 +2,15 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\Verifiable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class EquipmentReturn extends Model
 {
+    use Verifiable;
+
     protected $table = 'returns';
 
     protected $fillable = [
@@ -22,6 +25,9 @@ class EquipmentReturn extends Model
         'remarks',
         'calculated_amount',
         'actual_amount',
+        'freight_amount',
+        'loading_amount',
+        'advance_adjusted',
         'invoice_id',
         'created_by',
         'approved_by',
@@ -36,6 +42,9 @@ class EquipmentReturn extends Model
             'return_date' => 'date',
             'calculated_amount' => 'decimal:2',
             'actual_amount' => 'decimal:2',
+            'freight_amount' => 'decimal:2',
+            'loading_amount' => 'decimal:2',
+            'advance_adjusted' => 'decimal:2',
             'approved_at' => 'datetime',
             'posted_at' => 'datetime',
         ];

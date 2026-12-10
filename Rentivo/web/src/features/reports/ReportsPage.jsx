@@ -216,7 +216,7 @@ export default function ReportsPage() {
             </div>
 
             <div className="overflow-x-auto">
-              <table className="stack-table w-full text-sm">
+              <table className="scroll-table w-full text-sm">
                 <thead className="border-b border-gray-100 bg-gray-50">
                   <tr>
                     {report.columns.map((c) => (

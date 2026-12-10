@@ -247,7 +247,7 @@ export default function DamageFormPage() {
             <div className="px-6 py-8 text-center text-sm text-gray-500">No equipment is currently out at this project</div>
           ) : (
             <div className="overflow-x-auto">
-              <table className="stack-table w-full text-sm">
+              <table className="scroll-table w-full text-sm">
                 <thead className="border-b border-gray-100 bg-gray-50">
                   <tr>
                     <th className="w-10 px-4 py-3" />

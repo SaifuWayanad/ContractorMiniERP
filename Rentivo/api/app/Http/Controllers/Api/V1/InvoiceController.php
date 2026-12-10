@@ -165,17 +165,19 @@ class InvoiceController extends Controller
     {
         $invoice->load([
             'customer', 'project', 'invoiceDetails.product', 'invoiceDetails.rentalPeriod',
-            'invoiceDetails.returnDetail:id,quantity_returned,amount_received',
+            'invoiceDetails.returnDetail:id,quantity_returned,amount_received,remarks',
+            'invoiceDetails.dispatchDetail:id,dispatch_id', 'invoiceDetails.dispatchDetail.dispatch:id,dispatch_number',
             'paymentAllocations.payment',
         ]);
 
         return response()->json([
             ...$invoice->toArray(),
             // The return this invoice was raised from (returns are invoiced automatically).
-            'source_return' => EquipmentReturn::where('invoice_id', $invoice->id)->first(['id', 'return_number', 'return_date']),
+            'source_return' => EquipmentReturn::where('invoice_id', $invoice->id)
+                ->first(['id', 'return_number', 'return_date', 'remarks', 'actual_amount', 'freight_amount', 'loading_amount', 'advance_adjusted']),
             'source_damage' => Damage::where('invoice_id', $invoice->id)->first(['id', 'damage_number', 'damage_date']),
             // Letterhead for the printable invoice.
-            'company' => CompanyProfile::first(['legal_name', 'address', 'tax_number', 'phone', 'email', 'invoice_footer']),
+            'company' => CompanyProfile::first(['legal_name', 'address', 'tax_number', 'phone', 'gpay_number', 'email', 'invoice_footer']),
         ]);
     }
 

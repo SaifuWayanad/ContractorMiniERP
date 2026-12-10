@@ -57,7 +57,7 @@ function CompanyTab({ canEdit }) {
     if (data) {
       setForm({
         legal_name: data.legal_name ?? '', address: data.address ?? '', tax_number: data.tax_number ?? '',
-        phone: data.phone ?? '', email: data.email ?? '', invoice_footer: data.invoice_footer ?? '',
+        phone: data.phone ?? '', gpay_number: data.gpay_number ?? '', email: data.email ?? '', invoice_footer: data.invoice_footer ?? '',
       })
     }
   }, [data])
@@ -101,7 +101,10 @@ function CompanyTab({ canEdit }) {
           <Field name="phone" title="Phone" error={errors.phone}>
             <input id="phone" className={input} value={form.phone} onChange={set('phone')} disabled={!canEdit} />
           </Field>
-          <Field name="email" title="Email" error={errors.email} className="sm:col-span-2">
+          <Field name="gpay_number" title="G-Pay number" hint="Printed on bills for customers to pay by G-Pay / UPI." error={errors.gpay_number}>
+            <input id="gpay_number" className={input} value={form.gpay_number} onChange={set('gpay_number')} disabled={!canEdit} />
+          </Field>
+          <Field name="email" title="Email" error={errors.email}>
             <input id="email" type="email" className={input} value={form.email} onChange={set('email')} disabled={!canEdit} />
           </Field>
           <Field name="invoice_footer" title="Invoice footer" hint="Bank details, terms or a thank-you note. Shown at the bottom of each invoice." error={errors.invoice_footer} className="sm:col-span-2">
@@ -197,7 +200,7 @@ function UsersTab({ currentUserId }) {
       </div>
 
       <div className="-mx-6 overflow-x-auto">
-        <table className="stack-table w-full text-sm">
+        <table className="scroll-table w-full text-sm">
           <thead className="border-y border-gray-100 bg-gray-50/60">
             <tr>
               <th className="px-6 py-2.5 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">User</th>

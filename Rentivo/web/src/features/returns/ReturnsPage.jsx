@@ -5,6 +5,7 @@ import { Plus, Eye, Pencil } from 'lucide-react'
 import { get } from '../../services/apiClient'
 import DataTable from '../../components/DataTable/DataTable'
 import StatusBadge from '../../components/StatusBadge/StatusBadge'
+import { verifiedStatus } from '../../utils/verification'
 import { formatDate, formatRupees } from '../../utils/format'
 
 const money = (value, className = 'text-gray-900') =>
@@ -30,7 +31,7 @@ const columns = [
       ? <span className="flex items-center gap-2 whitespace-nowrap"><span className="text-gray-700">{invoice.invoice_number}</span><StatusBadge status={invoice.status} /></span>
       : <span className="text-gray-300">—</span>),
   },
-  { key: 'status', label: 'Status', render: (v) => <StatusBadge status={v} /> },
+  { key: 'status', label: 'Status', render: (v, row) => <StatusBadge status={verifiedStatus(row)} /> },
   { key: 'actions', label: '' },
 ]
 
@@ -65,7 +66,7 @@ export default function ReturnsPage() {
     <div>
       <div className="mb-6 flex items-center justify-between flex-wrap gap-3">
         <div><h1 className="text-2xl font-bold text-gray-900">Returns</h1><p className="mt-1 text-sm text-gray-500">Equipment return records</p></div>
-        <button onClick={() => navigate('/returns/new')} className="flex items-center gap-2 rounded-lg bg-primary-600 px-4 py-2 text-sm font-semibold text-white hover:bg-primary-700">
+        <button onClick={() => navigate('/returns/new')} className="flex items-center gap-2 rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700">
           <Plus className="h-4 w-4" /> New Return
         </button>
       </div>
