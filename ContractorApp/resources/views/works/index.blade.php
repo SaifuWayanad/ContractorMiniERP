@@ -62,111 +62,111 @@
 </form>
 
 @if ($works->isEmpty())
-    <div class=”card”>
-        <x-empty-state icon=”bi-list-check” title=”No works found” message=”You haven't added any works yet.” />
+    <div class="card">
+        <x-empty-state icon="bi-list-check" title="No works found" message="You haven't added any works yet." />
     </div>
 @else
-    <div class=”row g-4 mb-3”>
+    <div class="row g-4 mb-3">
         @foreach ($works as $work)
         @php $isCompleted = $work->status === App\Enums\WorkStatus::Completed; @endphp
-        <div class=”col-12 col-md-6 col-lg-4”>
-            <div class=”wk-card {{ $isCompleted ? 'wk-card--done' : '' }}”>
+        <div class="col-12 col-md-6 col-lg-4">
+            <div class="wk-card {{ $isCompleted ? 'wk-card--done' : '' }}">
 
                 {{-- ── Header ── --}}
-                <div class=”wk-card__hdr”>
-                    <div class=”wk-card__icon-wrap”>
-                        <i class=”bi bi-list-check”></i>
+                <div class="wk-card__hdr">
+                    <div class="wk-card__icon-wrap">
+                        <i class="bi bi-list-check"></i>
                     </div>
-                    <div class=”wk-card__hdr-badges”>
-                        <span class=”badge {{ $work->status->badgeClass() }}”>{{ $work->status->label() }}</span>
-                        <span class=”badge {{ $work->priority->badgeClass() }}”>{{ $work->priority->label() }}</span>
+                    <div class="wk-card__hdr-badges">
+                        <span class="badge {{ $work->status->badgeClass() }}">{{ $work->status->label() }}</span>
+                        <span class="badge {{ $work->priority->badgeClass() }}">{{ $work->priority->label() }}</span>
                     </div>
                 </div>
 
                 {{-- ── Body ── --}}
-                <div class=”wk-card__body”>
-                    <h6 class=”wk-card__title”>
-                        <a href=”{{ route('works.show', $work) }}”>{{ $work->title }}</a>
+                <div class="wk-card__body">
+                    <h6 class="wk-card__title">
+                        <a href="{{ route('works.show', $work) }}">{{ $work->title }}</a>
                     </h6>
 
-                    <div class=”wk-card__info”>
+                    <div class="wk-card__info">
                         @if($work->project?->client)
-                        <div class=”wk-card__info-row”>
-                            <i class=”bi bi-person-vcard-fill”></i>
+                        <div class="wk-card__info-row">
+                            <i class="bi bi-person-vcard-fill"></i>
                             <span>{{ $work->project->client->name }}</span>
                         </div>
                         @endif
 
                         @if($work->project)
-                        <div class=”wk-card__info-row”>
-                            <i class=”bi bi-folder2-open”></i>
+                        <div class="wk-card__info-row">
+                            <i class="bi bi-folder2-open"></i>
                             <span>{{ $work->project->name }}</span>
                         </div>
                         @endif
 
                         @if($work->project?->location)
-                        <div class=”wk-card__info-row”>
-                            <i class=”bi bi-geo-alt-fill”></i>
+                        <div class="wk-card__info-row">
+                            <i class="bi bi-geo-alt-fill"></i>
                             <span>{{ $work->project->location }}</span>
                         </div>
                         @endif
 
                         @if($work->due_date)
-                        <div class=”wk-card__info-row {{ ($work->isOverdue() && !$isCompleted) ? 'text-danger' : '' }}”>
-                            <i class=”bi bi-calendar-event-fill”></i>
+                        <div class="wk-card__info-row {{ ($work->isOverdue() && !$isCompleted) ? 'text-danger' : '' }}">
+                            <i class="bi bi-calendar-event-fill"></i>
                             <span>{{ $work->due_date->format('d M Y') }}</span>
                             @if($work->isOverdue() && !$isCompleted)
-                                <span class=”badge badge-soft-danger ms-1”>Overdue</span>
+                                <span class="badge badge-soft-danger ms-1">Overdue</span>
                             @endif
                         </div>
                         @endif
 
                         @if($work->amount !== null)
-                        <div class=”wk-card__info-row”>
-                            <i class=”bi bi-currency-rupee”></i>
-                            <span class=”fw-semibold”>₹{{ number_format((float)$work->amount, 2) }}</span>
+                        <div class="wk-card__info-row">
+                            <i class="bi bi-currency-rupee"></i>
+                            <span class="fw-semibold">₹{{ number_format((float)$work->amount, 2) }}</span>
                         </div>
                         @endif
                     </div>
                 </div>
 
                 {{-- ── Footer ── --}}
-                <div class=”wk-card__footer”>
-                    <div class=”wk-card__actions”>
+                <div class="wk-card__footer">
+                    <div class="wk-card__actions">
                         @can('update', $work)
-                            <a href=”{{ route('works.edit', $work) }}” class=”btn btn-sm btn-outline-secondary wk-btn” title=”Edit”>
-                                <i class=”bi bi-pencil-fill me-1”></i>Edit
+                            <a href="{{ route('works.edit', $work) }}" class="btn btn-sm btn-outline-secondary wk-btn" title="Edit">
+                                <i class="bi bi-pencil-fill me-1"></i>Edit
                             </a>
                             @if(!$isCompleted)
-                                <form method=”post” action=”{{ route('works.status', $work) }}” class=”d-inline”>
+                                <form method="post" action="{{ route('works.status', $work) }}" class="d-inline">
                                     @csrf @method('PATCH')
-                                    <input type=”hidden” name=”status” value=”completed” />
-                                    <button type=”submit” class=”btn btn-sm btn-success wk-btn” title=”Mark complete”>
-                                        <i class=”bi bi-check2-circle me-1”></i>Complete
+                                    <input type="hidden" name="status" value="completed" />
+                                    <button type="submit" class="btn btn-sm btn-success wk-btn" title="Mark complete">
+                                        <i class="bi bi-check2-circle me-1"></i>Complete
                                     </button>
                                 </form>
                             @else
-                                <form method=”post” action=”{{ route('works.status', $work) }}” class=”d-inline”>
+                                <form method="post" action="{{ route('works.status', $work) }}" class="d-inline">
                                     @csrf @method('PATCH')
-                                    <input type=”hidden” name=”status” value=”pending” />
-                                    <button type=”submit” class=”btn btn-sm btn-outline-warning wk-btn”>
-                                        <i class=”bi bi-arrow-counterclockwise me-1”></i>Reopen
+                                    <input type="hidden" name="status" value="pending" />
+                                    <button type="submit" class="btn btn-sm btn-outline-warning wk-btn">
+                                        <i class="bi bi-arrow-counterclockwise me-1"></i>Reopen
                                     </button>
                                 </form>
                             @endif
                         @endcan
                         @cannot('update', $work)
-                            <a href=”{{ route('works.show', $work) }}” class=”btn btn-sm btn-outline-secondary wk-btn”>
-                                <i class=”bi bi-eye-fill me-1”></i>View
+                            <a href="{{ route('works.show', $work) }}" class="btn btn-sm btn-outline-secondary wk-btn">
+                                <i class="bi bi-eye-fill me-1"></i>View
                             </a>
                         @endcannot
                     </div>
                     @can('delete', $work)
-                        <form method=”post” action=”{{ route('works.destroy', $work) }}”
-                              onsubmit=”return confirm('Delete &quot;{{ addslashes($work->title) }}&quot;? This cannot be undone.')”>
+                        <form method="post" action="{{ route('works.destroy', $work) }}"
+                              onsubmit="return confirm('Delete &quot;{{ addslashes($work->title) }}&quot;? This cannot be undone.')">
                             @csrf @method('DELETE')
-                            <button type=”submit” class=”btn btn-sm btn-icon text-danger wk-del-btn” title=”Delete”>
-                                <i class=”bi bi-trash3-fill”></i>
+                            <button type="submit" class="btn btn-sm btn-icon text-danger wk-del-btn" title="Delete">
+                                <i class="bi bi-trash3-fill"></i>
                             </button>
                         </form>
                     @endcan
@@ -179,7 +179,7 @@
 
     {{-- Pagination --}}
     @if($works->hasPages())
-        <div class=”d-flex justify-content-center mt-2”>
+        <div class="d-flex justify-content-center mt-2">
             {{ $works->withQueryString()->links() }}
         </div>
     @endif
