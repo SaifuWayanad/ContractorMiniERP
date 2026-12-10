@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\ReimbursementStatus;
 use App\Http\Requests\ExpenseRequest;
 use App\Models\Client;
+use App\Models\Employee;
 use App\Models\Expense;
 use App\Models\Project;
 use App\Models\ProjectPayment;
@@ -70,7 +72,12 @@ class ExpenseController extends Controller
     {
         $this->authorize('create', Expense::class);
 
-        $expense = Expense::create($request->validated());
+        $data = $request->validated();
+        $data['reimbursement_status'] = $data['paid_by_employee_id']
+            ? ReimbursementStatus::Pending->value
+            : null;
+
+        $expense = Expense::create($data);
 
         $redirect = $request->input('from') === 'project'
             ? to_route('projects.show', $expense->project_id)
@@ -90,13 +97,43 @@ class ExpenseController extends Controller
     {
         $this->authorize('update', $expense);
 
-        $expense->update($request->validated());
+        $data = $request->validated();
+
+        // Auto-manage reimbursement_status when paid_by_employee_id changes
+        if ($data['paid_by_employee_id'] && ! $expense->paid_by_employee_id) {
+            $data['reimbursement_status'] = ReimbursementStatus::Pending->value;
+        } elseif (! $data['paid_by_employee_id']) {
+            $data['reimbursement_status'] = null;
+            $data['reimbursed_in_salary_payment_id'] = null;
+        }
+
+        $expense->update($data);
 
         $redirect = $request->input('from') === 'project'
             ? to_route('projects.show', $expense->project_id)
             : to_route('expenses.index');
 
         return $redirect->with('toast', "Expense \"{$expense->heading}\" updated.");
+    }
+
+    public function updateReimbursement(Request $request, Expense $expense): RedirectResponse
+    {
+        $this->authorize('update', $expense);
+
+        $status = ReimbursementStatus::tryFrom($request->string('status')->value());
+
+        if (! $status || ! $expense->isPaidByEmployee()) {
+            return back()->with('toast', 'Invalid reimbursement action.');
+        }
+
+        // Prevent overriding a completed (paid) reimbursement
+        if ($expense->reimbursement_status === ReimbursementStatus::Paid && $status !== ReimbursementStatus::Paid) {
+            return back()->with('toast', 'This reimbursement has already been paid.');
+        }
+
+        $expense->update(['reimbursement_status' => $status->value]);
+
+        return back()->with('toast', "Reimbursement marked as {$status->label()}.");
     }
 
     public function destroy(Expense $expense): RedirectResponse
@@ -107,7 +144,11 @@ class ExpenseController extends Controller
         $label     = $expense->heading;
         $expense->delete();
 
-        return to_route('projects.show', $projectId)->with('toast', "Expense \"{$label}\" deleted.");
+        $redirect = $projectId
+            ? to_route('projects.show', $projectId)
+            : to_route('expenses.index');
+
+        return $redirect->with('toast', "Expense \"{$label}\" deleted.");
     }
 
     /** @return array<string, mixed> */
@@ -120,6 +161,7 @@ class ExpenseController extends Controller
                 ->orderBy('name')->pluck('name', 'id'),
             'categories'     => Expense::select('category')->whereNotNull('category')->distinct()->orderBy('category')->pluck('category'),
             'paymentMethods' => $this->paymentMethods(),
+            'employees'      => Employee::where('status', 'active')->orderBy('name')->pluck('name', 'id'),
         ];
     }
 

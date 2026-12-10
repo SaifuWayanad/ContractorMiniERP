@@ -26,11 +26,7 @@
 
 @if($employees->isEmpty())
     <div class="card">
-        <x-empty-state icon="bi-people" title="No employees" message="Add employees first to process payroll.">
-            @can('create', App\Models\Employee::class)
-                <a href="{{ route('employees.create') }}" class="btn btn-primary btn-sm">Add Employee</a>
-            @endcan
-        </x-empty-state>
+        <x-empty-state icon="bi-people" title="No employees" message="Add employees first to process payroll." />
     </div>
 @else
 <form method="post" action="{{ route('salary-payments.bulk.save') }}">

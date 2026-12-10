@@ -18,7 +18,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 #[Fillable([
-    'client_id', 'name', 'project_number', 'type_of_work', 'location', 'description',
+    'client_id', 'name', 'category', 'project_number', 'type_of_work', 'location', 'description',
     'start_date', 'expected_end_date', 'actual_end_date', 'status', 'budget',
     'brand_preferred', 'expected_qty', 'specification_details', 'notes',
     'next_meeting_at', 'next_meeting_notes',
@@ -116,6 +116,22 @@ class Project extends Model
     public function employees(): BelongsToMany
     {
         return $this->belongsToMany(Employee::class, 'project_employees');
+    }
+
+    /** @return HasMany<SiteWorker, $this> */
+    public function siteWorkers(): HasMany
+    {
+        return $this->hasMany(SiteWorker::class);
+    }
+
+    public function isSiteProject(): bool
+    {
+        return $this->category === 'site';
+    }
+
+    public function isOfficeProject(): bool
+    {
+        return $this->category === 'office';
     }
 
     #[Scope]

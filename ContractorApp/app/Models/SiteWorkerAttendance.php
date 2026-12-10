@@ -1,0 +1,43 @@
+<?php
+
+namespace App\Models;
+
+use App\Enums\SiteWorkerAttendanceStatus;
+use App\Models\Concerns\BelongsToContractor;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+#[Fillable(['site_worker_id', 'project_id', 'date', 'status', 'daily_rate_snapshot', 'notes'])]
+class SiteWorkerAttendance extends Model
+{
+    use BelongsToContractor;
+
+    protected function casts(): array
+    {
+        return [
+            'date'                 => 'date',
+            'status'               => SiteWorkerAttendanceStatus::class,
+            'daily_rate_snapshot'  => 'decimal:2',
+        ];
+    }
+
+    /** @return BelongsTo<SiteWorker, $this> */
+    public function siteWorker(): BelongsTo
+    {
+        return $this->belongsTo(SiteWorker::class);
+    }
+
+    /** @return BelongsTo<Project, $this> */
+    public function project(): BelongsTo
+    {
+        return $this->belongsTo(Project::class)->withTrashed();
+    }
+
+    /** Amount payable for this single attendance record */
+    public function payableAmount(): float
+    {
+        $rate = (float) ($this->daily_rate_snapshot ?? $this->siteWorker?->daily_rate ?? 0);
+        return round($this->status->payFraction() * $rate, 2);
+    }
+}

@@ -43,11 +43,7 @@
 
 @if($employees->isEmpty())
     <div class="card">
-        <x-empty-state icon="bi-people" title="No employees yet" message="Add employees to track attendance and salary payments.">
-            @can('create', App\Models\Employee::class)
-                <a href="{{ route('employees.create') }}" class="btn btn-primary btn-sm">Add Employee</a>
-            @endcan
-        </x-empty-state>
+        <x-empty-state icon="bi-people" title="No employees yet" message="Add employees to track attendance and salary payments." />
     </div>
 @else
     <x-table-card :paginator="$employees">

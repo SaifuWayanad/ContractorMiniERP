@@ -63,11 +63,7 @@
 
 @if ($payments->isEmpty())
     <div class="card">
-        <x-empty-state icon="bi-cash-coin" title="No collections yet" message="Record collections received from clients against projects.">
-            @can('create', App\Models\ProjectPayment::class)
-                <a href="{{ route('payments.create') }}" class="btn btn-primary btn-sm">Record Collection</a>
-            @endcan
-        </x-empty-state>
+        <x-empty-state icon="bi-cash-coin" title="No collections yet" message="Record collections received from clients against projects." />
     </div>
 @else
     <x-table-card :paginator="$payments">

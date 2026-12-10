@@ -10,6 +10,7 @@ use App\Models\Employee;
 use App\Models\Product;
 use App\Models\Project;
 use App\Models\Purchase;
+use App\Models\SiteWorker;
 use Illuminate\Validation\Rule;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -21,9 +22,61 @@ class ProjectController extends Controller
 {
     private const SORTS = ['newest', 'oldest', 'name', 'start', 'end', 'budget'];
 
+    private function resolveCategory(Request $request): ?string
+    {
+        if ($request->routeIs('office-projects.*')) return 'office';
+        if ($request->routeIs('site-projects.*')) return 'site';
+        return null;
+    }
+
+    /** Returns [sectionTitle, routePrefix, indexRoute, createRoute, storeRoute] */
+    private function categoryMeta(?string $category): array
+    {
+        return match ($category) {
+            'office' => ['Office Projects', 'office-projects', 'office-projects.index', 'office-projects.create', 'office-projects.store'],
+            'site'   => ['Site Projects',   'site-projects',   'site-projects.index',   'site-projects.create',   'site-projects.store'],
+            default  => ['Projects',        'projects',        'projects.index',         'projects.create',        'projects.store'],
+        };
+    }
+
+    /**
+     * Authorize the current user for a category-specific action.
+     * Office/Site projects use their own permission group; plain projects fall back to the policy.
+     */
+    private function authorizeCategory(string $ability, ?string $category, ?object $model = null): void
+    {
+        $permGroup = match ($category) {
+            'office' => 'office_projects',
+            'site'   => 'site_projects',
+            default  => null,
+        };
+
+        if ($permGroup !== null) {
+            $perm = $permGroup . '.' . $ability;
+            abort_unless(auth()->user()->hasPermission($perm), 403, "You do not have permission to {$ability} {$permGroup}.");
+        } else {
+            // Fall back to standard policy for plain Projects
+            $target = $model ?? Project::class;
+            $policyMethod = match ($ability) {
+                'view'   => 'viewAny',
+                'create' => 'create',
+                'edit'   => 'update',
+                'delete' => 'delete',
+                default  => 'viewAny',
+            };
+            if ($model) {
+                $this->authorize($policyMethod, $model);
+            } else {
+                $this->authorize($policyMethod, Project::class);
+            }
+        }
+    }
+
     public function index(Request $request): View
     {
-        $this->authorize('viewAny', Project::class);
+        $category = $this->resolveCategory($request);
+        $this->authorizeCategory('view', $category);
+        [$sectionTitle, $routePrefix, $indexRoute, $createRoute] = $this->categoryMeta($category);
 
         $sort = $request->string('sort')->value();
         $filters = [
@@ -37,6 +90,7 @@ class ProjectController extends Controller
 
         $query = Project::query()
             ->with(['client:id,name', 'primaryLocation'])
+            ->when($category, fn (Builder $query, string $cat) => $query->where('category', $cat))
             ->when($filters['search'] !== '', fn (Builder $query) => $query->search($filters['search']))
             ->when($filters['client_id'], fn (Builder $query, int $clientId) => $query->where('client_id', $clientId))
             ->when($filters['status'], fn (Builder $query, string $status) => $query->where('status', $status))
@@ -61,30 +115,45 @@ class ProjectController extends Controller
             'filters' => $filters,
             'hasFilters' => $filters['search'] !== '' || $filters['client_id'] || $filters['status'] || $filters['from'] || $filters['to'],
             'clients' => Client::orderBy('name')->pluck('name', 'id'),
+            'sectionTitle' => $sectionTitle,
+            'routePrefix'  => $routePrefix,
+            'createRoute'  => $createRoute,
+            'category'     => $category,
         ]);
     }
 
     public function create(Request $request): View
     {
-        $this->authorize('create', Project::class);
+        $category = $this->resolveCategory($request);
+        $this->authorizeCategory('create', $category);
+        [$sectionTitle, , $indexRoute, , $storeRoute] = $this->categoryMeta($category);
 
         $project = new Project([
             'status' => ProjectStatus::Planning,
             'start_date' => today(),
             'client_id' => $request->integer('client_id') ?: null,
+            'category' => $category,
         ]);
 
-        return view('projects.create', $this->formData($project));
+        return view('projects.create', $this->formData($project) + [
+            'sectionTitle' => $sectionTitle,
+            'indexRoute'   => $indexRoute,
+            'storeRoute'   => $storeRoute,
+            'category'     => $category,
+        ]);
     }
 
     public function store(ProjectRequest $request): RedirectResponse
     {
-        $this->authorize('create', Project::class);
+        $category = $this->resolveCategory($request);
+        $this->authorizeCategory('create', $category);
+        [, , $indexRoute] = $this->categoryMeta($category);
 
-        $project = DB::transaction(function () use ($request): Project {
+        $project = DB::transaction(function () use ($request, $category): Project {
             $data = $request->validated();
             $data['project_number'] = filled($data['project_number'] ?? null) ? $data['project_number'] : $this->nextProjectNumber();
             $data['status'] ??= \App\Enums\ProjectStatus::Planning->value;
+            $data['category'] = $category;
 
             return Project::create($data);
         });
@@ -104,6 +173,12 @@ class ProjectController extends Controller
                 403
             );
         }
+
+        [$backLabel, , $backRoute] = match ($project->category) {
+            'office' => ['Office Projects', null, route('office-projects.index')],
+            'site'   => ['Site Projects',   null, route('site-projects.index')],
+            default  => ['Projects',        null, route('projects.index')],
+        };
 
         $project->load(['client', 'locations' => fn ($query) => $query->orderBy('id'), 'employees:id,name,designation']);
 
@@ -134,6 +209,8 @@ class ProjectController extends Controller
 
         return view('projects.show', [
             'project'            => $project,
+            'backRoute'          => $backRoute,
+            'backLabel'          => $backLabel,
             'employees'          => $project->employees,
             'allEmployees'       => Employee::where('status', 'active')->orderBy('name')->get(['id', 'name', 'designation']),
             'selectedEmployeeIds' => $project->employees->pluck('id')->toArray(),
@@ -143,6 +220,9 @@ class ProjectController extends Controller
             'expenses'       => $expenses,
             'payments'       => $payments,
             'financials'     => $financials,
+            'siteWorkers'    => $project->isSiteProject()
+                ? SiteWorker::where('project_id', $project->id)->orderBy('name')->get()
+                : collect(),
             'activity' => ActivityLog::query()
                 ->where('contractor_id', $project->contractor_id)
                 ->where(function (Builder $query) use ($project): void {
@@ -373,7 +453,16 @@ class ProjectController extends Controller
     {
         $this->authorize('update', $project);
 
-        return view('projects.edit', $this->formData($project));
+        [$backLabel, , $backRoute] = match ($project->category) {
+            'office' => ['Office Projects', null, route('office-projects.index')],
+            'site'   => ['Site Projects',   null, route('site-projects.index')],
+            default  => ['Projects',        null, route('projects.index')],
+        };
+
+        return view('projects.edit', $this->formData($project) + [
+            'backRoute' => $backRoute,
+            'backLabel' => $backLabel,
+        ]);
     }
 
     public function update(ProjectRequest $request, Project $project): RedirectResponse
@@ -414,7 +503,13 @@ class ProjectController extends Controller
             $project->delete();
         });
 
-        return to_route('projects.index')->with('toast', "Project \"{$project->name}\" deleted.");
+        $indexRoute = match ($project->category) {
+            'office' => 'office-projects.index',
+            'site'   => 'site-projects.index',
+            default  => 'projects.index',
+        };
+
+        return to_route($indexRoute)->with('toast', "Project \"{$project->name}\" deleted.");
     }
 
     /**

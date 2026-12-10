@@ -96,7 +96,7 @@
             <x-form.section title="Schedule & Budget">
                 <x-form.input name="start_date" label="Start Date" type="date" :value="$project->start_date?->format('Y-m-d')" />
                 <x-form.input name="expected_end_date" label="Expected End Date" type="date" :value="$project->expected_end_date?->format('Y-m-d')" />
-                <x-form.input name="actual_end_date" label="Actual End Date" type="date" :value="$project->actual_end_date?->format('Y-m-d')" />
+                <x-form.input name="actual_end_date" label="Completed Date" type="date" :value="$project->actual_end_date?->format('Y-m-d')" />
                 <x-form.input name="budget" label="Budget" type="number" step="0.01" min="0" :value="$project->budget" prepend="₹" />
             </x-form.section>
         @else
@@ -194,6 +194,7 @@
             <x-form.section title="Schedule & Budget">
                 <x-form.input name="start_date" label="Start Date" type="date" :value="$project->start_date?->format('Y-m-d')" />
                 <x-form.input name="expected_end_date" label="Expected End Date" type="date" :value="$project->expected_end_date?->format('Y-m-d')" />
+                <x-form.input name="actual_end_date" label="Completed Date" type="date" :value="$project->actual_end_date?->format('Y-m-d')" />
                 <x-form.input name="budget" label="Budget" type="number" step="0.01" min="0" :value="$project->budget" prepend="₹" />
             </x-form.section>
         @endif

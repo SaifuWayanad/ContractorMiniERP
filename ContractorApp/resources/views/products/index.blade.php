@@ -13,11 +13,7 @@
 
 @if ($products->isEmpty())
     <div class="card">
-        <x-empty-state icon="bi-box-seam" title="No products yet" message="Add products to quickly pick them when recording purchases.">
-            @can('create', App\Models\Product::class)
-                <a href="{{ route('products.create') }}" class="btn btn-primary btn-sm">Add Product</a>
-            @endcan
-        </x-empty-state>
+        <x-empty-state icon="bi-box-seam" title="No products yet" message="Add products to quickly pick them when recording purchases." />
     </div>
 @else
     <x-table-card :paginator="$products">

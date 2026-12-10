@@ -1,25 +1,21 @@
 @extends('layouts.app')
 
-@section('title', 'Projects')
+@section('title', $sectionTitle ?? 'Projects')
 
 @use('Illuminate\Support\Number')
 
 @section('content')
-<x-page-header title="Projects" subtitle="All your jobs, by client, status and schedule.">
+<x-page-header :title="$sectionTitle ?? 'Projects'" subtitle="All your jobs, by client, status and schedule.">
     <x-slot:actions>
         @can('create', App\Models\Project::class)
-            <a href="{{ route('projects.create') }}" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg me-1"></i>Create Project</a>
+            <a href="{{ route($createRoute ?? 'projects.create') }}" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg me-1"></i>New Project</a>
         @endcan
     </x-slot:actions>
 </x-page-header>
 
 @if ($projects->isEmpty())
     <div class="card">
-        <x-empty-state icon="bi-building" title="No projects found" message="You haven't created any projects yet.">
-            @can('create', App\Models\Project::class)
-                <a href="{{ route('projects.create') }}" class="btn btn-primary btn-sm">Create Project</a>
-            @endcan
-        </x-empty-state>
+        <x-empty-state icon="bi-building" title="No projects found" message="You haven't created any projects yet." />
     </div>
 @else
     <x-table-card :paginator="$projects">

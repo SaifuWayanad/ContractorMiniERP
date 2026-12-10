@@ -13,11 +13,7 @@
 
 @if ($clients->isEmpty())
     <div class="card">
-        <x-empty-state icon="bi-person-vcard" title="No customers found" message="You haven't added any customers yet.">
-            @can('create', App\Models\Client::class)
-                <a href="{{ route('clients.create') }}" class="btn btn-primary btn-sm">Add Customer</a>
-            @endcan
-        </x-empty-state>
+        <x-empty-state icon="bi-person-vcard" title="No customers found" message="You haven't added any customers yet." />
     </div>
 @else
     <x-table-card :paginator="$clients">

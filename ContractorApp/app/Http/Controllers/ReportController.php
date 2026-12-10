@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Enums\AttendanceStatus;
+use App\Enums\ReimbursementStatus;
 use App\Models\Attendance;
 use App\Models\Client;
 use App\Models\Employee;
@@ -10,6 +11,9 @@ use App\Models\Expense;
 use App\Models\Project;
 use App\Models\ProjectPayment;
 use App\Models\Purchase;
+use App\Models\SiteWorker;
+use App\Models\SiteWorkerAttendance;
+use App\Models\SiteWorkerPayment;
 use App\Models\Work;
 use App\Models\WorkPayment;
 use Illuminate\Http\Request;
@@ -497,6 +501,102 @@ class ReportController extends Controller
             'summary'      => $summary,
             'filters'      => $filters,
             'allEmployees' => $allEmployees,
+        ]);
+    }
+
+    public function siteWorkers(Request $request): View
+    {
+        $this->authorize('reports.view');
+
+        $filters = [
+            'project_id' => $request->integer('project_id') ?: null,
+            'month'      => $request->string('month')->value() ?: now()->format('Y-m'),
+        ];
+
+        [$year, $month] = explode('-', $filters['month']);
+        $firstDay = "{$year}-{$month}-01";
+        $lastDay  = \Carbon\Carbon::parse($firstDay)->endOfMonth()->toDateString();
+
+        $projects = Project::where('category', 'site')->orderBy('name')->pluck('name', 'id');
+
+        $workers = SiteWorker::query()
+            ->with('project:id,name')
+            ->when($filters['project_id'], fn ($q, $pid) => $q->where('project_id', $pid))
+            ->orderBy('name')
+            ->get();
+
+        $summary = $workers->map(function (SiteWorker $w) use ($firstDay, $lastDay): array {
+            $attSummary = $w->attendanceSummary($firstDay, $lastDay);
+            $paidTotal  = SiteWorkerPayment::where('site_worker_id', $w->id)
+                ->where('status', 'paid')
+                ->whereBetween('period_end', [$firstDay, $lastDay])
+                ->sum('total_amount');
+            $pendingTotal = SiteWorkerPayment::where('site_worker_id', $w->id)
+                ->where('status', 'pending')
+                ->whereBetween('period_end', [$firstDay, $lastDay])
+                ->sum('total_amount');
+
+            return [
+                'worker'        => $w,
+                'full'          => $attSummary['full'],
+                'half'          => $attSummary['half'],
+                'absent'        => $attSummary['absent'],
+                'payable_days'  => $attSummary['payable_days'],
+                'earned'        => $attSummary['total_amount'],
+                'paid'          => (float) $paidTotal,
+                'pending'       => (float) $pendingTotal,
+            ];
+        });
+
+        $months = [];
+        for ($i = 11; $i >= 0; $i--) {
+            $m = now()->subMonths($i);
+            $months[$m->format('Y-m')] = $m->format('M Y');
+        }
+
+        return view('reports.site-workers', [
+            'summary'  => $summary,
+            'filters'  => $filters,
+            'projects' => $projects,
+            'months'   => $months,
+            'period'   => \Carbon\Carbon::parse($firstDay)->format('F Y'),
+        ]);
+    }
+
+    public function reimbursements(Request $request): View
+    {
+        $this->authorize('reports.view');
+
+        $filters = [
+            'employee_id' => $request->integer('employee_id') ?: null,
+            'status'      => $request->string('status')->value() ?: null,
+        ];
+
+        $expenses = Expense::query()
+            ->with(['paidByEmployee:id,name', 'project:id,name', 'reimbursedInSalaryPayment:id,period_month,period_year'])
+            ->whereNotNull('paid_by_employee_id')
+            ->when($filters['employee_id'], fn ($q, $eid) => $q->where('paid_by_employee_id', $eid))
+            ->when($filters['status'], fn ($q, $s) => $q->where('reimbursement_status', $s))
+            ->orderByDesc('expense_date')
+            ->get();
+
+        $allEmployees = Employee::orderBy('name')->pluck('name', 'id');
+        $statuses     = ReimbursementStatus::options();
+
+        $grandTotal = $expenses->sum('amount');
+        $paidTotal  = $expenses->where('reimbursement_status', ReimbursementStatus::Paid->value)->sum('amount');
+        $pendingTotal = $expenses->whereIn('reimbursement_status', [
+            ReimbursementStatus::Pending->value, ReimbursementStatus::Approved->value
+        ])->sum('amount');
+
+        return view('reports.reimbursements', [
+            'expenses'     => $expenses,
+            'filters'      => $filters,
+            'allEmployees' => $allEmployees,
+            'statuses'     => $statuses,
+            'grandTotal'   => $grandTotal,
+            'paidTotal'    => $paidTotal,
+            'pendingTotal' => $pendingTotal,
         ]);
     }
 }

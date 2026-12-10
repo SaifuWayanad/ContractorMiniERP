@@ -6,6 +6,7 @@
 <x-page-header title="Salary Payments" subtitle="Track employee salary payments.">
     <x-slot:actions>
         @can('create', App\Models\SalaryPayment::class)
+            <a href="{{ route('salary-payments.calculate') }}" class="btn btn-outline-primary btn-sm"><i class="bi bi-calculator me-1"></i>Calculate</a>
             <a href="{{ route('salary-payments.bulk') }}" class="btn btn-primary btn-sm"><i class="bi bi-people-fill me-1"></i>Process Payroll</a>
         @endcan
     </x-slot:actions>
@@ -85,11 +86,7 @@
 
 @if($payments->isEmpty())
     <div class="card">
-        <x-empty-state icon="bi-cash-stack" title="No salary payments yet" message="Record salary payments to track employee compensation.">
-            @can('create', App\Models\SalaryPayment::class)
-                <a href="{{ route('salary-payments.bulk') }}" class="btn btn-primary btn-sm">Process Payroll</a>
-            @endcan
-        </x-empty-state>
+        <x-empty-state icon="bi-cash-stack" title="No salary payments yet" message="Record salary payments to track employee compensation." />
     </div>
 @else
     <x-table-card :paginator="$payments">

@@ -49,11 +49,7 @@
 
 @if ($visits->isEmpty())
     <div class="card">
-        <x-empty-state icon="bi-calendar-check" title="No visits yet" message="Log a site visit or customer meeting to get started.">
-            @can('create', App\Models\Visit::class)
-                <a href="{{ route('visits.create') }}" class="btn btn-primary btn-sm">Log Visit</a>
-            @endcan
-        </x-empty-state>
+        <x-empty-state icon="bi-calendar-check" title="No visits yet" message="Log a site visit or customer meeting to get started." />
     </div>
 @else
     <div class="card">
