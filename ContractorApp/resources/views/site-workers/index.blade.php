@@ -68,8 +68,6 @@
             <thead>
                 <tr>
                     <th>Name</th>
-                    <th class="d-none d-sm-table-cell">Project</th>
-                    <th class="d-none d-md-table-cell">Trade</th>
                     <th class="d-none d-md-table-cell">Phone</th>
                     <th>Daily Rate</th>
                     <th>Status</th>
@@ -81,16 +79,7 @@
                 <tr>
                     <td>
                         <span class="row-title">{{ $worker->name }}</span>
-                        <div class="cell-sub d-sm-none">{{ $worker->project->name ?? '—' }}</div>
                     </td>
-                    <td class="d-none d-sm-table-cell">
-                        @if($worker->project)
-                            <a href="{{ route('projects.show', $worker->project) }}" class="text-body">{{ $worker->project->name }}</a>
-                        @else
-                            <span class="text-muted">—</span>
-                        @endif
-                    </td>
-                    <td class="d-none d-md-table-cell">{{ $worker->trade ?? '—' }}</td>
                     <td class="d-none d-md-table-cell">{{ $worker->phone ?? '—' }}</td>
                     <td>₹{{ number_format($worker->daily_rate, 2) }}</td>
                     <td>

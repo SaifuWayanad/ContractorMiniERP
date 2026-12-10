@@ -7,11 +7,7 @@
     <div>
         <nav aria-label="breadcrumb">
             <ol class="breadcrumb mb-1 small">
-                @if($worker->project)
-                    <li class="breadcrumb-item"><a href="{{ route('projects.show', $worker->project) }}">{{ $worker->project->name }}</a></li>
-                @else
-                    <li class="breadcrumb-item"><a href="{{ route('site-workers.index') }}">Site Workers</a></li>
-                @endif
+                <li class="breadcrumb-item"><a href="{{ route('site-workers.index') }}">Site Workers</a></li>
                 <li class="breadcrumb-item active">Edit</li>
             </ol>
         </nav>
@@ -25,11 +21,7 @@
     @include('site-workers._form')
     <div class="d-flex gap-2 mt-3">
         <button type="submit" class="btn btn-primary">Save Changes</button>
-        @if($worker->project)
-            <a href="{{ route('projects.show', $worker->project) }}" class="btn btn-outline-secondary">Cancel</a>
-        @else
-            <a href="{{ route('site-workers.index') }}" class="btn btn-outline-secondary">Cancel</a>
-        @endif
+        <a href="{{ route('site-workers.index') }}" class="btn btn-outline-secondary">Cancel</a>
     </div>
 </form>
 @endsection

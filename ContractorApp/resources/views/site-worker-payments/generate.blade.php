@@ -7,17 +7,16 @@
     <div>
         <nav aria-label="breadcrumb">
             <ol class="breadcrumb mb-1 small">
-                <li class="breadcrumb-item"><a href="{{ route('projects.show', $project) }}">{{ $project->name }}</a></li>
-                <li class="breadcrumb-item active">Generate Payments</li>
+                <li class="breadcrumb-item"><a href="{{ route('site-worker-payments.index') }}">SW Payments</a></li>
+                <li class="breadcrumb-item active">Generate</li>
             </ol>
         </nav>
-        <h1 class="page-title mb-0">Generate Payments</h1>
-        <div class="text-muted small mt-1">{{ $project->name }}</div>
+        <h1 class="page-title mb-0">Generate Weekly Payments</h1>
     </div>
 </div>
 
 {{-- Period selector --}}
-<form method="get" action="{{ route('site-worker-payments.generate', $project) }}" class="mb-4">
+<form method="get" action="{{ route('site-worker-payments.generate') }}" class="mb-4">
     <div class="row g-2 align-items-end">
         <div class="col-auto">
             <label class="form-label fw-semibold small">Period Start</label>
@@ -35,10 +34,10 @@
 
 @if($summaries->isEmpty())
     <div class="card">
-        <x-empty-state icon="bi-person-hard-hat" title="No site workers on this project" message="Add site workers before generating payment records." />
+        <x-empty-state icon="bi-hammer" title="No active site workers" message="Add active site workers before generating payment records." />
     </div>
 @else
-    <form method="post" action="{{ route('site-worker-payments.store', $project) }}">
+    <form method="post" action="{{ route('site-worker-payments.store') }}">
         @csrf
         <input type="hidden" name="period_start" value="{{ $periodStart }}" />
         <input type="hidden" name="period_end" value="{{ $periodEnd }}" />
@@ -55,7 +54,7 @@
                                 <input type="checkbox" id="selectAll" class="form-check-input" checked />
                             </th>
                             <th>Worker</th>
-                            <th class="text-center">Full</th>
+                            <th class="text-center">Present</th>
                             <th class="text-center">Half</th>
                             <th class="text-center">Absent</th>
                             <th class="d-none d-md-table-cell text-end">Rate/Day</th>
@@ -135,7 +134,7 @@
 
         <div class="d-flex gap-2">
             <button type="submit" class="btn btn-primary"><i class="bi bi-calculator me-1"></i>Generate Selected Payments</button>
-            <a href="{{ route('projects.show', $project) }}" class="btn btn-outline-secondary">Cancel</a>
+            <a href="{{ route('site-worker-payments.index') }}" class="btn btn-outline-secondary">Cancel</a>
         </div>
     </form>
 @endif
@@ -151,8 +150,7 @@
     });
     checkboxes.forEach(function (c) {
         c.addEventListener('change', function () {
-            var all = Array.from(checkboxes).every(function (x) { return x.checked; });
-            selectAll.checked = all;
+            selectAll.checked = Array.from(checkboxes).every(function (x) { return x.checked; });
         });
     });
 })();

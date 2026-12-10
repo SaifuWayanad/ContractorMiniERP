@@ -22,7 +22,6 @@ class SiteWorkerController extends Controller
         ];
 
         $workers = SiteWorker::query()
-            ->with('project:id,name,category')
             ->when($filters['project_id'], fn (Builder $q, int $pid) => $q->where('project_id', $pid))
             ->when($filters['status'], fn (Builder $q, string $s) => $q->where('status', $s))
             ->when($filters['search'] !== '', fn (Builder $q) => $q->where(function (Builder $q) use ($filters) {
@@ -44,12 +43,8 @@ class SiteWorkerController extends Controller
     {
         $this->authorize('create', SiteWorker::class);
 
-        // Allow calling from projects/{project}/site-workers/create
-        $projectId = $project?->id ?? $request->integer('project_id') ?: null;
-
         return view('site-workers.create', [
-            'worker'   => new SiteWorker(['project_id' => $projectId, 'status' => 'active', 'daily_rate' => 0]),
-            'projects' => Project::where('category', 'site')->orderBy('name')->pluck('name', 'id'),
+            'worker' => new SiteWorker(['status' => 'active', 'daily_rate' => 0]),
         ]);
     }
 
@@ -58,7 +53,6 @@ class SiteWorkerController extends Controller
         $this->authorize('create', SiteWorker::class);
 
         $data = $request->validate([
-            'project_id' => ['required', 'integer', 'exists:projects,id'],
             'name'       => ['required', 'string', 'max:120'],
             'phone'      => ['nullable', 'string', 'max:20'],
             'daily_rate' => ['required', 'numeric', 'min:0'],
@@ -69,7 +63,7 @@ class SiteWorkerController extends Controller
 
         $worker = SiteWorker::create($data);
 
-        return to_route('projects.show', $worker->project_id)
+        return to_route('site-workers.index')
             ->with('toast', "Site worker \"{$worker->name}\" added.");
     }
 
@@ -78,8 +72,7 @@ class SiteWorkerController extends Controller
         $this->authorize('update', $siteWorker);
 
         return view('site-workers.edit', [
-            'worker'   => $siteWorker,
-            'projects' => Project::where('category', 'site')->orderBy('name')->pluck('name', 'id'),
+            'worker' => $siteWorker,
         ]);
     }
 
@@ -88,7 +81,6 @@ class SiteWorkerController extends Controller
         $this->authorize('update', $siteWorker);
 
         $data = $request->validate([
-            'project_id' => ['required', 'integer', 'exists:projects,id'],
             'name'       => ['required', 'string', 'max:120'],
             'phone'      => ['nullable', 'string', 'max:20'],
             'daily_rate' => ['required', 'numeric', 'min:0'],
@@ -99,7 +91,7 @@ class SiteWorkerController extends Controller
 
         $siteWorker->update($data);
 
-        return to_route('projects.show', $siteWorker->project_id)
+        return to_route('site-workers.index')
             ->with('toast', "Site worker \"{$siteWorker->name}\" updated.");
     }
 
@@ -107,11 +99,10 @@ class SiteWorkerController extends Controller
     {
         $this->authorize('delete', $siteWorker);
 
-        $projectId = $siteWorker->project_id;
-        $name      = $siteWorker->name;
+        $name = $siteWorker->name;
         $siteWorker->delete();
 
-        return to_route('projects.show', $projectId)
+        return to_route('site-workers.index')
             ->with('toast', "Site worker \"{$name}\" removed.");
     }
 }

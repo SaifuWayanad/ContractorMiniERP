@@ -3,36 +3,36 @@
 @section('title', 'Site Worker Payments')
 
 @section('content')
-<x-page-header title="Site Worker Payments" subtitle="Payment records for site workers.">
+<x-page-header title="Site Worker Payments" subtitle="Weekly payment records for site workers.">
     <x-slot:actions>
-        @if($filters['project_id'])
-            @can('create', App\Models\SiteWorkerPayment::class)
-                <a href="{{ route('site-worker-payments.generate', $filters['project_id']) }}" class="btn btn-primary btn-sm">
-                    <i class="bi bi-calculator me-1"></i>Generate Payments
-                </a>
-            @endcan
-        @endif
+        @can('create', App\Models\SiteWorkerPayment::class)
+            <a href="{{ route('site-worker-payments.generate') }}" class="btn btn-primary btn-sm">
+                <i class="bi bi-calculator me-1"></i>Generate Payments
+            </a>
+        @endcan
     </x-slot:actions>
 </x-page-header>
 
 <form method="get" action="{{ route('site-worker-payments.index') }}" class="mb-4" id="swpFilterForm">
     <div class="row g-2 align-items-end">
         <div class="col-sm-6 col-md-3">
-            <div class="cs-wrapper cs-sm" id="swpProjectWrapper">
+            <div class="cs-wrapper cs-sm" id="swpWorkerWrapper">
                 <div class="cs-trigger">
-                    <span class="cs-value {{ $filters['project_id'] ? '' : 'cs-placeholder' }}">{{ $filters['project_id'] ? ($projects[$filters['project_id']] ?? 'All Projects') : 'All Projects' }}</span>
+                    <span class="cs-value {{ $filters['site_worker_id'] ? '' : 'cs-placeholder' }}">
+                        {{ $filters['site_worker_id'] ? ($siteWorkers[$filters['site_worker_id']] ?? 'All Workers') : 'All Workers' }}
+                    </span>
                     <i class="bi bi-chevron-down cs-arrow"></i>
                 </div>
                 <div class="cs-panel">
                     <div class="cs-search-wrap"><i class="bi bi-search"></i><input type="text" class="cs-search" placeholder="Search…"></div>
                     <div class="cs-list">
-                        <div class="cs-item" data-value="">All Projects</div>
-                        @foreach($projects as $pid => $pname)
-                            <div class="cs-item" data-value="{{ $pid }}">{{ $pname }}</div>
+                        <div class="cs-item" data-value="">All Workers</div>
+                        @foreach($siteWorkers as $wid => $wname)
+                            <div class="cs-item" data-value="{{ $wid }}">{{ $wname }}</div>
                         @endforeach
                     </div>
                 </div>
-                <input type="hidden" name="project_id" id="swpProjectInput" value="{{ $filters['project_id'] ?? '' }}">
+                <input type="hidden" name="site_worker_id" id="swpWorkerInput" value="{{ $filters['site_worker_id'] ?? '' }}">
             </div>
         </div>
         <div class="col-sm-6 col-md-2">
@@ -52,7 +52,7 @@
                 <input type="hidden" name="status" id="swpStatusInput" value="{{ $filters['status'] ?? '' }}">
             </div>
         </div>
-        @if($filters['project_id'] || $filters['status'])
+        @if($filters['site_worker_id'] || $filters['status'])
             <div class="col-auto">
                 <a href="{{ route('site-worker-payments.index') }}" class="btn btn-outline-secondary btn-sm">Clear</a>
             </div>
@@ -62,7 +62,7 @@
 
 @if($payments->isEmpty())
     <div class="card">
-        <x-empty-state icon="bi-cash-coin" title="No payment records" message="Generate payment records from a site project page." />
+        <x-empty-state icon="bi-cash-coin" title="No payment records" message="Generate weekly payment records using the button above." />
     </div>
 @else
     <x-table-card :paginator="$payments">
@@ -71,7 +71,6 @@
                 <tr>
                     <th>Worker</th>
                     <th class="d-none d-sm-table-cell">Period</th>
-                    <th class="d-none d-md-table-cell">Project</th>
                     <th class="d-none d-md-table-cell text-center">Days</th>
                     <th class="text-end">Amount</th>
                     <th>Status</th>
@@ -86,9 +85,8 @@
                         <div class="cell-sub d-sm-none text-muted small">{{ $payment->periodLabel() }}</div>
                     </td>
                     <td class="d-none d-sm-table-cell text-muted small">{{ $payment->periodLabel() }}</td>
-                    <td class="d-none d-md-table-cell text-muted">{{ $payment->project->name ?? '—' }}</td>
                     <td class="d-none d-md-table-cell text-center">
-                        <span title="Full days">{{ $payment->full_days }}F</span>
+                        <span title="Present days">{{ $payment->full_days }}P</span>
                         @if($payment->half_days > 0) · <span title="Half days">{{ $payment->half_days }}H</span> @endif
                     </td>
                     <td class="text-end fw-semibold">₹{{ number_format($payment->total_amount, 2) }}</td>
@@ -169,15 +167,15 @@
 @push('scripts')
 <script>
 (function () {
-    var form = document.getElementById('swpFilterForm');
-    var projectCs = new CustomSelect('swpProjectWrapper');
-    var projectIn = document.getElementById('swpProjectInput');
-    var origP = projectCs._select.bind(projectCs);
-    projectCs._select = function(v, l) { origP(v, l); projectIn.value = v; form.submit(); };
+    var form     = document.getElementById('swpFilterForm');
+    var workerCs = new CustomSelect('swpWorkerWrapper');
+    var workerIn = document.getElementById('swpWorkerInput');
+    var origW    = workerCs._select.bind(workerCs);
+    workerCs._select = function(v, l) { origW(v, l); workerIn.value = v; form.submit(); };
 
     var statusCs = new CustomSelect('swpStatusWrapper');
     var statusIn = document.getElementById('swpStatusInput');
-    var origS = statusCs._select.bind(statusCs);
+    var origS    = statusCs._select.bind(statusCs);
     statusCs._select = function(v, l) { origS(v, l); statusIn.value = v; form.submit(); };
 })();
 </script>

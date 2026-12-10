@@ -66,21 +66,18 @@
         <x-empty-state icon=”bi-list-check” title=”No works found” message=”You haven't added any works yet.” />
     </div>
 @else
-    <div class=”row g-4 mb-3”>
+    <div class=”wk-grid mb-3”>
         @foreach ($works as $work)
         @php $isCompleted = $work->status === App\Enums\WorkStatus::Completed; @endphp
-        <div class=”col-12 col-md-6 col-lg-4”>
-            <div class=”wk-card {{ $isCompleted ? 'wk-card--done' : '' }}”>
+        <div class=”wk-card {{ $isCompleted ? 'wk-card--done' : '' }}”>
 
-                {{-- ── Header ── --}}
-                <div class=”wk-card__hdr”>
-                    <div class=”wk-card__icon-wrap”>
-                        <i class=”bi bi-list-check”></i>
-                    </div>
-                    <div class=”wk-card__hdr-badges”>
-                        <span class=”badge {{ $work->status->badgeClass() }}”>{{ $work->status->label() }}</span>
-                        <span class=”badge {{ $work->priority->badgeClass() }}”>{{ $work->priority->label() }}</span>
-                    </div>
+                {{-- ── Badge strip ── --}}
+                <div class=”wk-card__top”>
+                    <span class=”badge {{ $work->status->badgeClass() }}”>{{ $work->status->label() }}</span>
+                    @if($work->isOverdue() && !$isCompleted)
+                        <span class=”badge badge-soft-danger”>Overdue</span>
+                    @endif
+                    <span class=”badge {{ $work->priority->badgeClass() }} ms-auto”>{{ $work->priority->label() }}</span>
                 </div>
 
                 {{-- ── Body ── --}}
@@ -90,10 +87,10 @@
                     </h6>
 
                     <div class=”wk-card__info”>
-                        @if($work->project?->client)
+                        @if($work->assignee)
                         <div class=”wk-card__info-row”>
-                            <i class=”bi bi-person-vcard-fill”></i>
-                            <span>{{ $work->project->client->name }}</span>
+                            <i class=”bi bi-person-fill”></i>
+                            <span>{{ $work->assignee->name }}</span>
                         </div>
                         @endif
 
@@ -101,6 +98,13 @@
                         <div class=”wk-card__info-row”>
                             <i class=”bi bi-folder2-open”></i>
                             <span>{{ $work->project->name }}</span>
+                        </div>
+                        @endif
+
+                        @if($work->project?->client)
+                        <div class=”wk-card__info-row”>
+                            <i class=”bi bi-person-vcard-fill”></i>
+                            <span>{{ $work->project->client->name }}</span>
                         </div>
                         @endif
 
@@ -112,12 +116,9 @@
                         @endif
 
                         @if($work->due_date)
-                        <div class=”wk-card__info-row {{ ($work->isOverdue() && !$isCompleted) ? 'text-danger' : '' }}”>
-                            <i class=”bi bi-calendar-event-fill”></i>
+                        <div class=”wk-card__info-row {{ ($work->isOverdue() && !$isCompleted) ? 'wk-overdue' : '' }}”>
+                            <i class=”bi bi-calendar3”></i>
                             <span>{{ $work->due_date->format('d M Y') }}</span>
-                            @if($work->isOverdue() && !$isCompleted)
-                                <span class=”badge badge-soft-danger ms-1”>Overdue</span>
-                            @endif
                         </div>
                         @endif
 
@@ -132,40 +133,38 @@
 
                 {{-- ── Footer ── --}}
                 <div class=”wk-card__footer”>
-                    <div class=”wk-card__actions”>
-                        @can('update', $work)
-                            <a href=”{{ route('works.edit', $work) }}” class=”btn btn-sm btn-outline-secondary wk-btn” title=”Edit”>
-                                <i class=”bi bi-pencil-fill me-1”></i>Edit
-                            </a>
-                            @if(!$isCompleted)
-                                <form method=”post” action=”{{ route('works.status', $work) }}” class=”d-inline”>
-                                    @csrf @method('PATCH')
-                                    <input type=”hidden” name=”status” value=”completed” />
-                                    <button type=”submit” class=”btn btn-sm btn-success wk-btn” title=”Mark complete”>
-                                        <i class=”bi bi-check2-circle me-1”></i>Complete
-                                    </button>
-                                </form>
-                            @else
-                                <form method=”post” action=”{{ route('works.status', $work) }}” class=”d-inline”>
-                                    @csrf @method('PATCH')
-                                    <input type=”hidden” name=”status” value=”pending” />
-                                    <button type=”submit” class=”btn btn-sm btn-outline-warning wk-btn”>
-                                        <i class=”bi bi-arrow-counterclockwise me-1”></i>Reopen
-                                    </button>
-                                </form>
-                            @endif
-                        @endcan
-                        @cannot('update', $work)
-                            <a href=”{{ route('works.show', $work) }}” class=”btn btn-sm btn-outline-secondary wk-btn”>
-                                <i class=”bi bi-eye-fill me-1”></i>View
-                            </a>
-                        @endcannot
-                    </div>
+                    @can('update', $work)
+                        <a href=”{{ route('works.edit', $work) }}” class=”btn btn-sm btn-outline-secondary wk-btn”>
+                            <i class=”bi bi-pencil-fill me-1”></i>Edit
+                        </a>
+                        @if(!$isCompleted)
+                            <form method=”post” action=”{{ route('works.status', $work) }}” class=”d-inline”>
+                                @csrf @method('PATCH')
+                                <input type=”hidden” name=”status” value=”completed” />
+                                <button type=”submit” class=”btn btn-sm btn-success wk-btn”>
+                                    <i class=”bi bi-check2 me-1”></i>Complete
+                                </button>
+                            </form>
+                        @else
+                            <form method=”post” action=”{{ route('works.status', $work) }}” class=”d-inline”>
+                                @csrf @method('PATCH')
+                                <input type=”hidden” name=”status” value=”pending” />
+                                <button type=”submit” class=”btn btn-sm btn-outline-warning wk-btn”>
+                                    <i class=”bi bi-arrow-counterclockwise me-1”></i>Reopen
+                                </button>
+                            </form>
+                        @endif
+                    @endcan
+                    @cannot('update', $work)
+                        <a href=”{{ route('works.show', $work) }}” class=”btn btn-sm btn-outline-secondary wk-btn”>
+                            <i class=”bi bi-eye-fill me-1”></i>View
+                        </a>
+                    @endcannot
                     @can('delete', $work)
-                        <form method=”post” action=”{{ route('works.destroy', $work) }}”
+                        <form method=”post” action=”{{ route('works.destroy', $work) }}” class=”ms-auto”
                               onsubmit=”return confirm('Delete &quot;{{ addslashes($work->title) }}&quot;? This cannot be undone.')”>
                             @csrf @method('DELETE')
-                            <button type=”submit” class=”btn btn-sm btn-icon text-danger wk-del-btn” title=”Delete”>
+                            <button type=”submit” class=”wk-del-btn” title=”Delete”>
                                 <i class=”bi bi-trash3-fill”></i>
                             </button>
                         </form>
@@ -173,7 +172,6 @@
                 </div>
 
             </div>
-        </div>
         @endforeach
     </div>
 
@@ -184,33 +182,36 @@
         </div>
     @endif
 @endif
-@push('styles')
-<style>
-.wk-card{display:flex;flex-direction:column;background:#fff;border:1px solid #e2e8f0;border-radius:10px;box-shadow:0 2px 8px rgba(0,0,0,.07);overflow:hidden;transition:transform .15s,box-shadow .15s;height:100%}
-.wk-card:hover{transform:translateY(-3px);box-shadow:0 6px 18px rgba(0,0,0,.12)}
-.wk-card--done{opacity:.8}
-.wk-card__hdr{background:linear-gradient(135deg,#1a3a5c 0%,#2a5298 100%);padding:1.1rem 1.1rem .9rem;display:flex;align-items:center;justify-content:space-between;gap:.75rem}
-.wk-card--done .wk-card__hdr{background:linear-gradient(135deg,#14532d 0%,#166534 100%)}
-.wk-card__icon-wrap{width:44px;height:44px;border-radius:10px;background:rgba(255,255,255,.18);display:flex;align-items:center;justify-content:center;flex-shrink:0}
-.wk-card__icon-wrap i{font-size:1.5rem;color:#fff}
-.wk-card__hdr-badges{display:flex;flex-wrap:wrap;gap:.35rem;justify-content:flex-end}
-.wk-card__hdr-badges .badge{font-size:.7rem;padding:.28em .65em}
-.wk-card__body{padding:1rem 1.1rem .75rem;flex:1}
-.wk-card__title{font-size:.925rem;font-weight:700;color:#1e293b;margin-bottom:.65rem;line-height:1.35;text-transform:uppercase;letter-spacing:.025em}
+{{-- Styles embedded directly — no @push/@stack dependency --}}
+<style id="wk-styles">
+/* Work grid – 4 cols desktop / 2 tablet / 1 mobile */
+.wk-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1rem;margin-bottom:1.25rem}
+@media(max-width:991.98px){.wk-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:575.98px){.wk-grid{grid-template-columns:repeat(1,minmax(0,1fr))}}
+/* Card */
+.wk-card{display:flex!important;flex-direction:column!important;background:#fff!important;border:1px solid #d1d5db!important;border-top:3px solid #1a3a5c!important;border-radius:10px!important;box-shadow:0 2px 8px rgba(0,0,0,.08)!important;overflow:hidden;transition:transform .15s,box-shadow .15s;height:100%}
+.wk-card:hover{transform:translateY(-2px);box-shadow:0 6px 20px rgba(0,0,0,.12)!important}
+.wk-card--done{border-top-color:#166534!important;opacity:.83}
+/* Badge strip */
+.wk-card__top{display:flex!important;align-items:center;gap:.3rem;padding:.5rem .85rem .4rem;background:#f9fafb;border-bottom:1px solid #f3f4f6;flex-wrap:wrap}
+.wk-card__top .badge{font-size:.67rem;padding:.22em .58em}
+/* Body */
+.wk-card__body{padding:.7rem .85rem .55rem;flex:1}
+.wk-card__title{font-size:.84rem;font-weight:700;color:#111827;margin-bottom:.45rem;line-height:1.35;text-transform:uppercase;letter-spacing:.02em;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .wk-card__title a{color:inherit;text-decoration:none}
 .wk-card__title a:hover{color:#1a3a5c}
-.wk-card__info{display:flex;flex-direction:column;gap:.3rem}
-.wk-card__info-row{display:flex;align-items:center;gap:.45rem;font-size:.8rem;color:#475569;line-height:1.3}
-.wk-card__info-row i{font-size:.78rem;color:#1a3a5c;flex-shrink:0;width:14px;text-align:center}
-.wk-card__info-row.text-danger,.wk-card__info-row.text-danger i{color:#ef4444!important}
-.wk-card__footer{display:flex;align-items:center;justify-content:space-between;gap:.5rem;padding:.65rem 1.1rem;border-top:1px solid #e2e8f0;background:#f8fafc}
-.wk-card__actions{display:flex;align-items:center;gap:.4rem;flex-wrap:wrap}
-.wk-btn{font-size:.78rem!important;padding:.26rem .65rem!important}
-.wk-del-btn{color:#94a3b8;transition:color .15s;padding:.25rem .4rem;border-radius:6px;border:none;background:transparent;cursor:pointer}
-.wk-del-btn:hover{color:#ef4444!important;background:#fff1f2}
-@media(max-width:767.98px){.wk-card__hdr{padding:.9rem}.wk-card__icon-wrap{width:38px;height:38px}.wk-card__icon-wrap i{font-size:1.3rem}.wk-card__body{padding:.85rem}.wk-card__title{font-size:.85rem}.wk-card__footer{padding:.55rem .85rem}}
+/* Info rows */
+.wk-card__info{display:flex;flex-direction:column;gap:.22rem}
+.wk-card__info-row{display:flex!important;align-items:center;gap:.38rem;font-size:.76rem;color:#4b5563;line-height:1.3;overflow:hidden}
+.wk-card__info-row i{font-size:.7rem;color:#1a3a5c;flex-shrink:0;width:13px;text-align:center}
+.wk-card__info-row span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wk-overdue,.wk-overdue i{color:#dc2626!important}
+/* Footer */
+.wk-card__footer{display:flex!important;align-items:center;gap:.3rem;padding:.45rem .85rem;border-top:1px solid #e5e7eb;background:#f9fafb;flex-wrap:wrap}
+.wk-btn{font-size:.73rem!important;padding:.18rem .52rem!important}
+.wk-del-btn{color:#9ca3af;border:none;background:transparent;cursor:pointer;padding:.18rem .28rem;border-radius:5px;transition:color .12s,background .12s;line-height:1;font-size:.82rem}
+.wk-del-btn:hover{color:#dc2626!important;background:#fff1f2}
 </style>
-@endpush
 
 @push('scripts')
 <script>

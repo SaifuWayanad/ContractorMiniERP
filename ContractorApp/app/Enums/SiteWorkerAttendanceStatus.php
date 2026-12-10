@@ -4,14 +4,14 @@ namespace App\Enums;
 
 enum SiteWorkerAttendanceStatus: string
 {
-    case Full  = 'full';
-    case Half  = 'half';
+    case Full   = 'full';
+    case Half   = 'half';
     case Absent = 'absent';
 
     public function label(): string
     {
         return match ($this) {
-            self::Full   => 'Full Day',
+            self::Full   => 'Present',
             self::Half   => 'Half Day',
             self::Absent => 'Absent',
         };
@@ -26,7 +26,6 @@ enum SiteWorkerAttendanceStatus: string
         };
     }
 
-    /** Fraction of a day's pay this status earns */
     public function payFraction(): float
     {
         return match ($this) {

@@ -27,7 +27,7 @@ class WorkController extends Controller
         'none' => 'No due date',
     ];
 
-    public function index(Request $request): View
+    public function index(Request $request): \Illuminate\Http\Response
     {
         $this->authorize('viewAny', Work::class);
 
@@ -74,13 +74,14 @@ class WorkController extends Controller
             ? Project::where('client_id', $filters['client_id'])->orderBy('name')->pluck('name', 'id')
             : Project::orderBy('name')->pluck('name', 'id');
 
-        return view('works.index', [
+        return response()->view('works.index', [
             'works'      => $works,
             'filters'    => $filters,
             'hasFilters' => collect($filters)->except('search')->filter()->isNotEmpty() || $filters['search'] !== '',
             'clients'    => $clients,
             'projects'   => $projects,
-        ]);
+        ])->header('Cache-Control', 'no-store, no-cache, must-revalidate')
+          ->header('Pragma', 'no-cache');
     }
 
     public function create(Request $request): View

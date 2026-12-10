@@ -91,6 +91,7 @@ Route::middleware(['auth', 'active'])->group(function (): void {
         Route::get('site-projects/create', [ProjectController::class, 'create'])->name('site-projects.create');
         Route::post('site-projects', [ProjectController::class, 'store'])->name('site-projects.store');
         Route::patch('projects/{project}/status', ProjectStatusController::class)->name('projects.status');
+        Route::patch('projects/{project}/discount', [ProjectController::class, 'updateDiscount'])->name('projects.discount');
         Route::patch('projects/{project}/meeting', [ProjectController::class, 'updateMeeting'])->name('projects.meeting');
         Route::post('projects/{project}/meetings', [ProjectMeetingController::class, 'store'])->name('projects.meetings.store');
         Route::delete('projects/{project}/meetings/{meeting}', [ProjectMeetingController::class, 'destroy'])->name('projects.meetings.destroy');
@@ -160,15 +161,16 @@ Route::middleware(['auth', 'active'])->group(function (): void {
 
         // ── Site Worker Attendance ──
         Route::get('site-worker-attendances', [SiteWorkerAttendanceController::class, 'index'])->name('site-worker-attendances.index');
-        Route::get('projects/{project}/site-worker-attendances/mark', [SiteWorkerAttendanceController::class, 'mark'])->name('site-worker-attendances.mark');
-        Route::post('projects/{project}/site-worker-attendances', [SiteWorkerAttendanceController::class, 'store'])->name('site-worker-attendances.store');
+        Route::get('site-worker-attendances/mark', [SiteWorkerAttendanceController::class, 'mark'])->name('site-worker-attendances.mark');
+        Route::post('site-worker-attendances', [SiteWorkerAttendanceController::class, 'store'])->name('site-worker-attendances.store');
+        Route::get('site-worker-attendances/date/{date}', [SiteWorkerAttendanceController::class, 'showDate'])->name('site-worker-attendances.show-date');
         Route::put('site-worker-attendances/{siteWorkerAttendance}', [SiteWorkerAttendanceController::class, 'update'])->name('site-worker-attendances.update');
         Route::delete('site-worker-attendances/{siteWorkerAttendance}', [SiteWorkerAttendanceController::class, 'destroy'])->name('site-worker-attendances.destroy');
 
         // ── Site Worker Payments ──
         Route::get('site-worker-payments', [SiteWorkerPaymentController::class, 'index'])->name('site-worker-payments.index');
-        Route::get('projects/{project}/site-worker-payments/generate', [SiteWorkerPaymentController::class, 'generate'])->name('site-worker-payments.generate');
-        Route::post('projects/{project}/site-worker-payments', [SiteWorkerPaymentController::class, 'store'])->name('site-worker-payments.store');
+        Route::get('site-worker-payments/generate', [SiteWorkerPaymentController::class, 'generate'])->name('site-worker-payments.generate');
+        Route::post('site-worker-payments', [SiteWorkerPaymentController::class, 'store'])->name('site-worker-payments.store');
         Route::patch('site-worker-payments/{siteWorkerPayment}/mark-paid', [SiteWorkerPaymentController::class, 'markPaid'])->name('site-worker-payments.mark-paid');
         Route::delete('site-worker-payments/{siteWorkerPayment}', [SiteWorkerPaymentController::class, 'destroy'])->name('site-worker-payments.destroy');
 

@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Enums\SiteWorkerAttendanceStatus;
-use App\Models\Project;
 use App\Models\SiteWorker;
 use App\Models\SiteWorkerAttendance;
 use Illuminate\Database\Eloquent\Builder;
@@ -18,114 +17,105 @@ class SiteWorkerAttendanceController extends Controller
         $this->authorize('viewAny', SiteWorkerAttendance::class);
 
         $filters = [
-            'project_id'     => $request->integer('project_id') ?: null,
-            'site_worker_id' => $request->integer('site_worker_id') ?: null,
-            'date'           => $request->string('date')->value() ?: null,
-            'month'          => $request->string('month')->value() ?: now()->format('Y-m'),
+            'month' => $request->string('month')->value() ?: now()->format('Y-m'),
         ];
 
-        $query = SiteWorkerAttendance::query()
-            ->with(['siteWorker:id,name,project_id', 'project:id,name'])
-            ->when($filters['project_id'], fn (Builder $q, int $pid) => $q->where('project_id', $pid))
-            ->when($filters['site_worker_id'], fn (Builder $q, int $wid) => $q->where('site_worker_id', $wid))
-            ->when($filters['date'], fn (Builder $q, string $d) => $q->whereDate('date', $d))
-            ->when(! $filters['date'] && $filters['month'], function (Builder $q) use ($filters) {
-                [$y, $m] = explode('-', $filters['month']);
-                $q->whereYear('date', $y)->whereMonth('date', $m);
-            })
-            ->orderByDesc('date')->orderBy('site_worker_id');
+        [$y, $m] = explode('-', $filters['month']);
+
+        $dates = SiteWorkerAttendance::query()
+            ->selectRaw('date,
+                COUNT(*) as total,
+                SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) as present_count,
+                SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) as half_count,
+                SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) as absent_count',
+                ['full', 'half', 'absent'])
+            ->whereYear('date', $y)
+            ->whereMonth('date', $m)
+            ->groupBy('date')
+            ->orderByDesc('date')
+            ->paginate($this->perPage())
+            ->withQueryString();
 
         return view('site-worker-attendances.index', [
-            'records'     => $query->paginate($this->perPage())->withQueryString(),
-            'filters'     => $filters,
-            'projects'    => Project::where('category', 'site')->orderBy('name')->pluck('name', 'id'),
-            'siteWorkers' => $filters['project_id']
-                ? SiteWorker::where('project_id', $filters['project_id'])->orderBy('name')->pluck('name', 'id')
-                : collect(),
-            'statuses'    => SiteWorkerAttendanceStatus::options(),
+            'dates'   => $dates,
+            'filters' => $filters,
         ]);
     }
 
-    public function mark(Request $request, Project $project): View
+    public function showDate(string $date): View
+    {
+        $this->authorize('viewAny', SiteWorkerAttendance::class);
+
+        $records = SiteWorkerAttendance::query()
+            ->with(['siteWorker:id,name,trade'])
+            ->whereDate('date', $date)
+            ->orderBy('status')
+            ->orderByRaw("(SELECT name FROM site_workers WHERE site_workers.id = site_worker_id)")
+            ->get();
+
+        return view('site-worker-attendances.show-date', [
+            'date'    => $date,
+            'records' => $records,
+        ]);
+    }
+
+    public function mark(Request $request): View
     {
         $this->authorize('create', SiteWorkerAttendance::class);
 
         $date    = $request->string('date')->value() ?: today()->toDateString();
-        $workers = SiteWorker::where('project_id', $project->id)
-            ->where('status', 'active')
-            ->orderBy('name')
-            ->get();
+        $workers = SiteWorker::where('status', 'active')->orderBy('name')->get();
 
-        // Load any existing attendance for this date
-        $existing = SiteWorkerAttendance::where('project_id', $project->id)
-            ->whereDate('date', $date)
+        $existing = SiteWorkerAttendance::whereDate('date', $date)
             ->get()
             ->keyBy('site_worker_id');
 
         return view('site-worker-attendances.mark', [
-            'project'  => $project,
             'date'     => $date,
             'workers'  => $workers,
             'existing' => $existing,
-            'statuses' => SiteWorkerAttendanceStatus::options(),
         ]);
     }
 
-    public function store(Request $request, Project $project): RedirectResponse
+    public function store(Request $request): RedirectResponse
     {
         $this->authorize('create', SiteWorkerAttendance::class);
 
         $data = $request->validate([
-            'date'                   => ['required', 'date'],
-            'attendance'             => ['required', 'array'],
-            'attendance.*.worker_id' => ['required', 'integer', 'exists:site_workers,id'],
-            'attendance.*.status'    => ['required', 'in:full,half,absent'],
-            'attendance.*.notes'     => ['nullable', 'string', 'max:200'],
+            'date'                => ['required', 'date'],
+            'att'                 => ['required', 'array'],
+            'att.*.worker_id'     => ['required', 'integer', 'exists:site_workers,id'],
+            'att.*.status'        => ['required', 'in:full,half,absent'],
+            'att.*.morning_start' => ['nullable', 'date_format:H:i'],
+            'att.*.evening_start' => ['nullable', 'date_format:H:i'],
         ]);
 
-        $date    = $data['date'];
-        $saved   = 0;
-        $updated = 0;
+        $saved = $updated = 0;
 
-        foreach ($data['attendance'] as $row) {
+        foreach ($data['att'] as $row) {
             $worker = SiteWorker::find($row['worker_id']);
-            if (! $worker || $worker->project_id !== $project->id) {
+            if (! $worker) {
                 continue;
             }
 
-            $attendance = SiteWorkerAttendance::firstOrNew([
+            $att   = SiteWorkerAttendance::firstOrNew([
                 'site_worker_id' => $worker->id,
-                'date'           => $date,
+                'date'           => $data['date'],
             ]);
+            $isNew = ! $att->exists;
 
-            $isNew = ! $attendance->exists;
-            $attendance->fill([
-                'contractor_id'       => $project->contractor_id,
-                'project_id'          => $project->id,
+            $att->fill([
                 'status'              => $row['status'],
                 'daily_rate_snapshot' => $worker->daily_rate,
-                'notes'               => $row['notes'] ?? null,
+                'morning_start'       => $row['morning_start'] ?? null,
+                'evening_start'       => $row['evening_start'] ?? null,
             ])->save();
 
             $isNew ? $saved++ : $updated++;
         }
 
-        return to_route('site-worker-attendances.mark', ['project' => $project, 'date' => $date])
-            ->with('toast', "Attendance saved — {$saved} new, {$updated} updated.");
-    }
-
-    public function update(Request $request, SiteWorkerAttendance $siteWorkerAttendance): RedirectResponse
-    {
-        $this->authorize('update', $siteWorkerAttendance);
-
-        $data = $request->validate([
-            'status' => ['required', 'in:full,half,absent'],
-            'notes'  => ['nullable', 'string', 'max:200'],
-        ]);
-
-        $siteWorkerAttendance->update($data);
-
-        return back()->with('toast', 'Attendance updated.');
+        return to_route('site-worker-attendances.mark', ['date' => $data['date']])
+            ->with('toast', "Attendance saved — {$saved} added, {$updated} updated.");
     }
 
     public function destroy(SiteWorkerAttendance $siteWorkerAttendance): RedirectResponse

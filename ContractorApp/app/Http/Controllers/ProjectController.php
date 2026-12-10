@@ -270,7 +270,11 @@ class ProjectController extends Controller
 
         $validated = $request->validate([
             'purchase_date'          => ['required', 'date'],
-            'items'                  => ['required', 'array', 'min:1'],
+            'invoice_reference'      => ['nullable', 'string', 'max:100'],
+            'supplier'               => ['nullable', 'string', 'max:200'],
+            'notes'                  => ['nullable', 'string', 'max:5000'],
+            'total_amount'           => ['nullable', 'numeric', 'min:0'],
+            'items'                  => ['nullable', 'array'],
             'items.*.product_id'     => ['nullable', 'integer', Rule::exists('products', 'id')->where('contractor_id', $contractorId)->whereNull('deleted_at')],
             'items.*.quantity'       => ['nullable', 'numeric', 'min:0'],
             'items.*.unit_amount'    => ['nullable', 'numeric', 'min:0'],
@@ -280,7 +284,7 @@ class ProjectController extends Controller
         $validItems = [];
         $batchTotal = 0.0;
 
-        foreach ($validated['items'] as $item) {
+        foreach ($validated['items'] ?? [] as $item) {
             $qty       = isset($item['quantity']) && $item['quantity'] > 0 ? (float) $item['quantity'] : null;
             $rate      = isset($item['unit_amount']) && $item['unit_amount'] > 0 ? (float) $item['unit_amount'] : null;
             $lineTotal = isset($item['line_total']) && $item['line_total'] > 0 ? (float) $item['line_total'] : null;
@@ -299,15 +303,24 @@ class ProjectController extends Controller
             ];
         }
 
-        if (empty($validItems)) {
-            return back()->withInput()->with('toast', 'No purchases saved — please add at least one item with a total.');
+        $manualTotal = isset($validated['total_amount']) && $validated['total_amount'] > 0
+            ? (float) $validated['total_amount']
+            : null;
+
+        if (empty($validItems) && !$manualTotal) {
+            return back()->withInput()->withErrors(['total_amount' => 'Enter a total amount or add at least one product.']);
         }
 
+        $finalTotal = $batchTotal > 0 ? $batchTotal : $manualTotal;
+
         $purchase = Purchase::create([
-            'project_id'    => $project->id,
-            'purchase_date' => $validated['purchase_date'],
-            'line_total'    => $batchTotal,
-            'total_amount'  => $batchTotal,
+            'project_id'        => $project->id,
+            'purchase_date'     => $validated['purchase_date'],
+            'invoice_reference' => $validated['invoice_reference'] ?? null,
+            'supplier'          => $validated['supplier'] ?? null,
+            'notes'             => $validated['notes'] ?? null,
+            'line_total'        => $finalTotal,
+            'total_amount'      => $finalTotal,
         ]);
 
         foreach ($validItems as $item) {
@@ -321,8 +334,11 @@ class ProjectController extends Controller
         }
 
         $count = count($validItems);
-        return to_route('projects.show', $project)
-            ->with('toast', "{$count} item" . ($count !== 1 ? 's' : '') . ' recorded.');
+        $toast = $count > 0
+            ? "{$count} item" . ($count !== 1 ? 's' : '') . ' recorded.'
+            : 'Purchase recorded.';
+
+        return to_route('projects.show', $project)->with('toast', $toast);
     }
 
     public function editPurchase(Project $project, Purchase $purchase): View
@@ -391,7 +407,11 @@ class ProjectController extends Controller
 
         $validated = $request->validate([
             'purchase_date'          => ['required', 'date'],
-            'items'                  => ['required', 'array', 'min:1'],
+            'invoice_reference'      => ['nullable', 'string', 'max:100'],
+            'supplier'               => ['nullable', 'string', 'max:200'],
+            'notes'                  => ['nullable', 'string', 'max:5000'],
+            'total_amount'           => ['nullable', 'numeric', 'min:0'],
+            'items'                  => ['nullable', 'array'],
             'items.*.project_id'     => ['nullable', 'integer', Rule::exists('projects', 'id')->whereNull('deleted_at')],
             'items.*.product_id'     => ['nullable', 'integer', Rule::exists('products', 'id')->where('contractor_id', $contractorId)->whereNull('deleted_at')],
             'items.*.quantity'       => ['nullable', 'numeric', 'min:0'],
@@ -402,7 +422,7 @@ class ProjectController extends Controller
         $validItems = [];
         $batchTotal = 0.0;
 
-        foreach ($validated['items'] as $item) {
+        foreach ($validated['items'] ?? [] as $item) {
             $qty       = isset($item['quantity']) && $item['quantity'] > 0 ? (float) $item['quantity'] : null;
             $rate      = isset($item['unit_amount']) && $item['unit_amount'] > 0 ? (float) $item['unit_amount'] : null;
             $lineTotal = isset($item['line_total']) && $item['line_total'] > 0 ? (float) $item['line_total'] : null;
@@ -420,21 +440,29 @@ class ProjectController extends Controller
             ];
         }
 
-        if (empty($validItems)) {
-            return back()->withInput()->with('toast', 'No items — add at least one product with a total.');
+        $manualTotal = isset($validated['total_amount']) && $validated['total_amount'] > 0
+            ? (float) $validated['total_amount']
+            : null;
+
+        if (empty($validItems) && !$manualTotal) {
+            return back()->withInput()->withErrors(['total_amount' => 'Enter a total amount or add at least one product.']);
         }
 
-        $projectIds   = array_unique(array_column($validItems, 'project_id'));
+        $finalTotal   = $batchTotal > 0 ? $batchTotal : $manualTotal;
+        $projectIds   = !empty($validItems) ? array_unique(array_column($validItems, 'project_id')) : [$project->id];
         $newProjectId = count($projectIds) === 1 ? $projectIds[0] : null;
 
         $purchase->update([
-            'project_id'    => $newProjectId,
-            'purchase_date' => $validated['purchase_date'],
-            'product_id'    => null,
-            'quantity'      => null,
-            'unit_amount'   => null,
-            'line_total'    => $batchTotal,
-            'total_amount'  => $batchTotal,
+            'project_id'        => $newProjectId,
+            'purchase_date'     => $validated['purchase_date'],
+            'invoice_reference' => $validated['invoice_reference'] ?? null,
+            'supplier'          => $validated['supplier'] ?? null,
+            'notes'             => $validated['notes'] ?? null,
+            'product_id'        => null,
+            'quantity'          => null,
+            'unit_amount'       => null,
+            'line_total'        => $finalTotal,
+            'total_amount'      => $finalTotal,
         ]);
 
         $purchase->items()->delete();
@@ -488,6 +516,19 @@ class ProjectController extends Controller
         $project->update($data);
 
         return back()->with('toast', 'Meeting schedule updated.');
+    }
+
+    public function updateDiscount(Request $request, Project $project): RedirectResponse
+    {
+        $this->authorize('update', $project);
+
+        $data = $request->validate([
+            'discount' => ['nullable', 'numeric', 'min:0', 'max:999999999999'],
+        ]);
+
+        $project->update(['discount' => $data['discount'] ?: null]);
+
+        return back()->with('toast', 'Discount updated.');
     }
 
     /**

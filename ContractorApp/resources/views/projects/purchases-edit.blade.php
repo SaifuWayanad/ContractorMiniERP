@@ -20,18 +20,39 @@
     <div class="card mb-3">
         <div class="card-body">
             <div class="row g-3 align-items-end">
-                <div class="col-md-4">
+                <div class="col-md-3">
                     <label class="form-label fw-semibold">Purchase Date <span class="text-danger">*</span></label>
                     <input type="date" name="purchase_date"
                         class="form-control @error('purchase_date') is-invalid @enderror"
                         value="{{ old('purchase_date', $purchase->purchase_date?->format('Y-m-d')) }}" required>
                     @error('purchase_date')<div class="invalid-feedback">{{ $message }}</div>@enderror
                 </div>
-                <div class="col-md-5">
+                <div class="col-md-3">
+                    <label class="form-label fw-semibold">Bill Number</label>
+                    <input type="text" name="invoice_reference"
+                        class="form-control @error('invoice_reference') is-invalid @enderror"
+                        value="{{ old('invoice_reference', $purchase->invoice_reference) }}" maxlength="100" placeholder="e.g. INV-001">
+                    @error('invoice_reference')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label fw-semibold">Purchased From</label>
+                    <input type="text" name="supplier"
+                        class="form-control @error('supplier') is-invalid @enderror"
+                        value="{{ old('supplier', $purchase->supplier) }}" maxlength="200" placeholder="Supplier name">
+                    @error('supplier')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                </div>
+                <div class="col-md-3">
                     <label class="form-label fw-semibold text-muted">Project</label>
                     <p class="mb-0 fw-semibold">{{ $project->name }}
                         <span class="text-muted fw-normal ms-1">({{ $project->project_number }})</span>
                     </p>
+                </div>
+                <div class="col-12">
+                    <label class="form-label fw-semibold">Notes</label>
+                    <textarea name="notes" rows="2"
+                        class="form-control @error('notes') is-invalid @enderror"
+                        maxlength="5000" placeholder="Optional notes about this purchase">{{ old('notes', $purchase->notes) }}</textarea>
+                    @error('notes')<div class="invalid-feedback">{{ $message }}</div>@enderror
                 </div>
             </div>
         </div>
@@ -68,13 +89,18 @@
             <i class="bi bi-cart3 me-2"></i>Click <strong>Add Product</strong> to start adding items.
         </div>
 
-        <div class="card-footer d-flex justify-content-between align-items-center">
-            <div class="fw-semibold fs-6">
-                Total: <span id="grandTotal" class="text-success ms-1">₹0.00</span>
+        <div class="card-footer d-flex justify-content-between align-items-center gap-3">
+            <div class="d-flex align-items-center gap-2 fw-semibold">
+                <label for="totalAmountInput" class="mb-0 text-nowrap">Total Amount (₹)</label>
+                <input type="number" name="total_amount" id="totalAmountInput"
+                    class="form-control form-control-sm @error('total_amount') is-invalid @enderror"
+                    style="width:150px" step="0.01" min="0" placeholder="0.00"
+                    value="{{ old('total_amount', $purchase->total_amount ? number_format((float)$purchase->total_amount, 2, '.', '') : '') }}">
+                @error('total_amount')<div class="invalid-feedback">{{ $message }}</div>@enderror
             </div>
             <div class="d-flex gap-2">
                 <a href="{{ route('projects.show', $project) }}" class="btn btn-secondary btn-sm">Cancel</a>
-                <button type="submit" class="btn btn-primary btn-sm" id="saveAllBtn" disabled>
+                <button type="submit" class="btn btn-primary btn-sm" id="saveAllBtn">
                     <i class="bi bi-check-circle me-1"></i>Save Changes
                 </button>
             </div>
@@ -135,10 +161,10 @@
     var csInstances = [];
     var activeCs    = null;
 
-    var tbody      = document.getElementById('productRows');
-    var emptyHint  = document.getElementById('emptyHint');
-    var totalEl    = document.getElementById('grandTotal');
-    var saveAllBtn = document.getElementById('saveAllBtn');
+    var tbody          = document.getElementById('productRows');
+    var emptyHint      = document.getElementById('emptyHint');
+    var totalAmountInp = document.getElementById('totalAmountInput');
+    var saveAllBtn     = document.getElementById('saveAllBtn');
 
     /* ── Quick-add product modal ── */
     var qapModal   = new bootstrap.Modal(document.getElementById('quickAddProductModal'));
@@ -194,12 +220,10 @@
     });
 
     /* ── Grand total ── */
-    function fmtINR(n) { return '₹' + n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
     function recalcTotal() {
         var sum = 0;
         tbody.querySelectorAll('.pr-total').forEach(function (el) { sum += parseFloat(el.value) || 0; });
-        totalEl.textContent = fmtINR(sum);
-        saveAllBtn.disabled = sum <= 0;
+        if (sum > 0) totalAmountInp.value = sum.toFixed(2);
     }
 
     /* ── Project CS HTML builder (multi-project mode) ── */
@@ -319,8 +343,12 @@
         tr.querySelector('.pr-remove').addEventListener('click', function () {
             var i = csInstances.indexOf(cs);
             if (i > -1) csInstances.splice(i, 1);
-            tr.remove(); recalcTotal();
-            if (!tbody.querySelector('tr') && emptyHint) emptyHint.style.display = '';
+            tr.remove();
+            if (!tbody.querySelector('tr')) {
+                if (emptyHint) emptyHint.style.display = '';
+            } else {
+                recalcTotal();
+            }
         });
 
         /* Pre-fill existing values */

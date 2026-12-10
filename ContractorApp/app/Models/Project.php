@@ -19,7 +19,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 #[Fillable([
     'client_id', 'name', 'category', 'project_number', 'type_of_work', 'location', 'description',
-    'start_date', 'expected_end_date', 'actual_end_date', 'status', 'budget',
+    'start_date', 'expected_end_date', 'actual_end_date', 'status', 'budget', 'discount',
     'brand_preferred', 'expected_qty', 'specification_details', 'notes',
     'next_meeting_at', 'next_meeting_notes',
 ])]
@@ -41,7 +41,8 @@ class Project extends Model
             'expected_end_date' => 'date',
             'actual_end_date' => 'date',
             'next_meeting_at' => 'datetime',
-            'budget' => 'decimal:2',
+            'budget'   => 'decimal:2',
+            'discount' => 'decimal:2',
             'expected_qty' => 'integer',
         ];
     }

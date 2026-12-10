@@ -344,13 +344,26 @@ echo "==> Deploying (this replaces everything in public_html)"
 ARCHIVE_PATH="${UP_PATH}/${ZIP_NAME}"
 echo "    Using archive_path: $ARCHIVE_PATH"
 DEPLOYED=0
+try_deploy() {
+  local path="$1"
+  echo "    Trying archive_path: $path"
+  local out status
+  out="$WORK/deploy.out"
+  status="$(curl -sS -o "$out" -w '%{http_code}' -X POST \
+    -H "Authorization: Bearer $HOSTINGER_API_TOKEN" \
+    -H "Content-Type: application/json" \
+    -d "{\"archive_path\":\"$path\"}" \
+    "$API/accounts/$HUSER/websites/$DOMAIN/deploy")"
+  echo "    HTTP $status: $(head -c 300 "$out")"
+  [ "$status" -lt 400 ] && return 0 || return 1
+}
 for attempt in 1 2 3 4 5; do
-  if api POST "/accounts/$HUSER/websites/$DOMAIN/deploy" "{\"archive_path\":\"$ARCHIVE_PATH\"}" >/dev/null 2>&1; then DEPLOYED=1; break; fi
+  if try_deploy "$ARCHIVE_PATH"; then DEPLOYED=1; break; fi
   if [ "$attempt" = 1 ]; then
-    echo "    Retrying with bare filename..."
-    if api POST "/accounts/$HUSER/websites/$DOMAIN/deploy" "{\"archive_path\":\"$ZIP_NAME\"}" >/dev/null 2>&1; then DEPLOYED=1; break; fi
-    echo "    Retrying with home-dir path..."
-    if api POST "/accounts/$HUSER/websites/$DOMAIN/deploy" "{\"archive_path\":\"/home/${HUSER}/${ZIP_NAME}\"}" >/dev/null 2>&1; then DEPLOYED=1; break; fi
+    try_deploy "$ZIP_NAME" && { DEPLOYED=1; break; }
+    try_deploy "/home/${HUSER}/${ZIP_NAME}" && { DEPLOYED=1; break; }
+    try_deploy "domains/${DOMAIN}/public_html/${ZIP_NAME}" && { DEPLOYED=1; break; }
+    try_deploy "/domains/${DOMAIN}/public_html/${ZIP_NAME}" && { DEPLOYED=1; break; }
   fi
   [ "$attempt" = 5 ] && break
   echo "    deploy call failed, retrying in 60s ($attempt/5)"; sleep 60

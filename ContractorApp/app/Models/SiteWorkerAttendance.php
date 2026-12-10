@@ -8,7 +8,8 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-#[Fillable(['site_worker_id', 'project_id', 'date', 'status', 'daily_rate_snapshot', 'notes'])]
+#[Fillable(['site_worker_id', 'project_id', 'date', 'status', 'daily_rate_snapshot', 'notes',
+           'morning_start', 'morning_end', 'evening_start', 'evening_end'])]
 class SiteWorkerAttendance extends Model
 {
     use BelongsToContractor;

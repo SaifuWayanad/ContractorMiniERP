@@ -24,7 +24,7 @@ class ReportController extends Controller
 {
     public function outstanding(Request $request): View
     {
-        $this->authorize('viewAny', \App\Models\Project::class);
+        $this->authorize('reports.outstanding');
 
         $statusFilter   = $request->string('status')->value() ?: null;
         $search         = $request->string('search')->trim()->value();
@@ -120,7 +120,7 @@ class ReportController extends Controller
 
     public function collections(Request $request): View
     {
-        $this->authorize('viewAny', ProjectPayment::class);
+        $this->authorize('reports.collections');
 
         $period       = $request->string('period')->trim()->value() ?: 'all_time';
         $projectId    = $request->integer('project_id') ?: null;
@@ -219,7 +219,7 @@ class ReportController extends Controller
 
     public function expenses(Request $request): View
     {
-        $this->authorize('viewAny', Expense::class);
+        $this->authorize('reports.expenses');
 
         $period         = $request->string('period')->trim()->value() ?: 'all_time';
         $projectId      = $request->integer('project_id') ?: null;
@@ -307,7 +307,7 @@ class ReportController extends Controller
 
     public function customerOutstanding(Request $request): View
     {
-        $this->authorize('viewAny', \App\Models\Project::class);
+        $this->authorize('reports.customer_outstanding');
 
         $search         = $request->string('search')->trim()->value();
         $locationFilter = $request->string('location')->trim()->value() ?: null;
@@ -392,7 +392,7 @@ class ReportController extends Controller
 
     public function employees(Request $request): View
     {
-        $this->authorize('reports.view');
+        $this->authorize('reports.employees');
 
         $filters = [
             'employee_id' => $request->integer('employee_id') ?: null,
@@ -447,7 +447,7 @@ class ReportController extends Controller
 
     public function employeePerformance(Request $request): View
     {
-        $this->authorize('reports.view');
+        $this->authorize('reports.employee_performance');
 
         $filters = [
             'employee_id' => $request->integer('employee_id') ?: null,
@@ -506,7 +506,7 @@ class ReportController extends Controller
 
     public function siteWorkers(Request $request): View
     {
-        $this->authorize('reports.view');
+        $this->authorize('reports.site_workers');
 
         $filters = [
             'project_id' => $request->integer('project_id') ?: null,
@@ -565,7 +565,7 @@ class ReportController extends Controller
 
     public function reimbursements(Request $request): View
     {
-        $this->authorize('reports.view');
+        $this->authorize('reports.reimbursements');
 
         $filters = [
             'employee_id' => $request->integer('employee_id') ?: null,

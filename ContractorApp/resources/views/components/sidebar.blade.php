@@ -74,19 +74,19 @@
                 ['Portal Settings', 'bi-toggles', 'employee-portal-settings.edit', 'employee-portal-settings.*', 'employees.view'],
             ],
             'SITE WORKERS' => [
-                ['Site Workers', 'bi-person-hard-hat', 'site-workers.index', 'site-workers.*', 'site_workers.view'],
+                ['Site Workers', 'bi-hammer', 'site-workers.index', 'site-workers.*', 'site_workers.view'],
                 ['SW Attendance', 'bi-calendar2-check', 'site-worker-attendances.index', 'site-worker-attendances.*', 'site_workers.view'],
                 ['SW Payments', 'bi-currency-rupee', 'site-worker-payments.index', 'site-worker-payments.*', 'site_workers.view'],
             ],
             'REPORTS' => [
-                ['Project-wise', 'bi-bar-chart-line', 'reports.outstanding', 'reports.outstanding', 'reports.view'],
-                ['Customer-wise', 'bi-people', 'reports.customer-outstanding', 'reports.customer-outstanding', 'reports.view'],
-                ['Collections', 'bi-cash-stack', 'reports.collections', 'reports.collections', 'reports.view'],
-                ['Expenses', 'bi-graph-down-arrow', 'reports.expenses', 'reports.expenses', 'reports.view'],
-                ['Attendance', 'bi-person-check', 'reports.employees', 'reports.employees', 'reports.view'],
-                ['Performance', 'bi-trophy', 'reports.employee-performance', 'reports.employee-performance', 'reports.view'],
-                ['Site Workers', 'bi-person-hard-hat', 'reports.site-workers', 'reports.site-workers', 'reports.view'],
-                ['Reimbursements', 'bi-arrow-return-left', 'reports.reimbursements', 'reports.reimbursements', 'reports.view'],
+                ['Project-wise', 'bi-bar-chart-line', 'reports.outstanding', 'reports.outstanding', 'reports.outstanding'],
+                ['Customer-wise', 'bi-people', 'reports.customer-outstanding', 'reports.customer-outstanding', 'reports.customer_outstanding'],
+                ['Collections', 'bi-cash-stack', 'reports.collections', 'reports.collections', 'reports.collections'],
+                ['Expenses', 'bi-graph-down-arrow', 'reports.expenses', 'reports.expenses', 'reports.expenses'],
+                ['Attendance', 'bi-person-check', 'reports.employees', 'reports.employees', 'reports.employees'],
+                ['Performance', 'bi-trophy', 'reports.employee-performance', 'reports.employee-performance', 'reports.employee_performance'],
+                ['Site Workers', 'bi-hammer', 'reports.site-workers', 'reports.site-workers', 'reports.site_workers'],
+                ['Reimbursements', 'bi-arrow-return-left', 'reports.reimbursements', 'reports.reimbursements', 'reports.reimbursements'],
             ],
     ];
 

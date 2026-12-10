@@ -3,10 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Enums\SiteWorkerPaymentStatus;
-use App\Models\Project;
 use App\Models\SiteWorker;
 use App\Models\SiteWorkerAttendance;
 use App\Models\SiteWorkerPayment;
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -20,63 +20,60 @@ class SiteWorkerPaymentController extends Controller
         $this->authorize('viewAny', SiteWorkerPayment::class);
 
         $filters = [
-            'project_id' => $request->integer('project_id') ?: null,
-            'status'     => $request->string('status')->value() ?: null,
+            'site_worker_id' => $request->integer('site_worker_id') ?: null,
+            'status'         => $request->string('status')->value() ?: null,
         ];
 
         $payments = SiteWorkerPayment::query()
-            ->with(['siteWorker:id,name', 'project:id,name'])
-            ->when($filters['project_id'], fn (Builder $q, int $pid) => $q->where('project_id', $pid))
+            ->with(['siteWorker:id,name'])
+            ->when($filters['site_worker_id'], fn (Builder $q, int $wid) => $q->where('site_worker_id', $wid))
             ->when($filters['status'], fn (Builder $q, string $s) => $q->where('status', $s))
             ->orderByDesc('period_end')
-            ->orderBy('project_id')
             ->paginate($this->perPage())
             ->withQueryString();
 
         return view('site-worker-payments.index', [
-            'payments'  => $payments,
-            'filters'   => $filters,
-            'projects'  => Project::where('category', 'site')->orderBy('name')->pluck('name', 'id'),
-            'statuses'  => SiteWorkerPaymentStatus::options(),
+            'payments'    => $payments,
+            'filters'     => $filters,
+            'siteWorkers' => SiteWorker::orderBy('name')->pluck('name', 'id'),
+            'statuses'    => SiteWorkerPaymentStatus::options(),
         ]);
     }
 
-    public function generate(Request $request, Project $project): View
+    public function generate(Request $request): View
     {
         $this->authorize('create', SiteWorkerPayment::class);
 
-        $periodStart = $request->string('period_start')->value() ?: now()->startOfWeek()->toDateString();
-        $periodEnd   = $request->string('period_end')->value()   ?: now()->endOfWeek()->toDateString();
+        // Default to current week (Mon–Sun)
+        $periodStart = $request->string('period_start')->value()
+            ?: Carbon::now()->startOfWeek(Carbon::MONDAY)->toDateString();
+        $periodEnd   = $request->string('period_end')->value()
+            ?: Carbon::now()->endOfWeek(Carbon::SUNDAY)->toDateString();
 
-        $workers = SiteWorker::where('project_id', $project->id)
-            ->orderBy('name')
-            ->get();
+        $workers = SiteWorker::where('status', 'active')->orderBy('name')->get();
 
-        // Calculate attendance summary for each worker in the period
         $summaries = $workers->map(function (SiteWorker $w) use ($periodStart, $periodEnd) {
             $summary = $w->attendanceSummary($periodStart, $periodEnd);
 
-            // Check if already paid for this period
             $existingPayment = SiteWorkerPayment::where('site_worker_id', $w->id)
                 ->where('period_start', $periodStart)
                 ->where('period_end', $periodEnd)
                 ->first();
 
             return array_merge($summary, [
-                'worker'          => $w,
+                'worker'           => $w,
                 'existing_payment' => $existingPayment,
             ]);
         });
 
         return view('site-worker-payments.generate', [
-            'project'     => $project,
             'periodStart' => $periodStart,
             'periodEnd'   => $periodEnd,
             'summaries'   => $summaries,
         ]);
     }
 
-    public function store(Request $request, Project $project): RedirectResponse
+    public function store(Request $request): RedirectResponse
     {
         $this->authorize('create', SiteWorkerPayment::class);
 
@@ -93,20 +90,17 @@ class SiteWorkerPaymentController extends Controller
 
         $created = 0;
 
-        DB::transaction(function () use ($data, $project, &$created) {
+        DB::transaction(function () use ($data, &$created) {
             foreach ($data['workers'] as $row) {
                 if (empty($row['include'])) {
                     continue;
                 }
 
                 $worker = SiteWorker::find($row['worker_id']);
-                if (! $worker || $worker->project_id !== $project->id) {
+                if (! $worker) {
                     continue;
                 }
 
-                $summary = $worker->attendanceSummary($data['period_start'], $data['period_end']);
-
-                // Skip if already paid for this period (unique constraint protection)
                 $exists = SiteWorkerPayment::where('site_worker_id', $worker->id)
                     ->where('period_start', $data['period_start'])
                     ->where('period_end', $data['period_end'])
@@ -116,10 +110,10 @@ class SiteWorkerPaymentController extends Controller
                     continue;
                 }
 
+                $summary = $worker->attendanceSummary($data['period_start'], $data['period_end']);
+
                 SiteWorkerPayment::create([
-                    'contractor_id'    => $project->contractor_id,
                     'site_worker_id'   => $worker->id,
-                    'project_id'       => $project->id,
                     'period_start'     => $data['period_start'],
                     'period_end'       => $data['period_end'],
                     'full_days'        => $summary['full'],
@@ -137,7 +131,7 @@ class SiteWorkerPaymentController extends Controller
             }
         });
 
-        return to_route('site-worker-payments.index', ['project_id' => $project->id])
+        return to_route('site-worker-payments.index')
             ->with('toast', "{$created} payment record(s) generated.");
     }
 
