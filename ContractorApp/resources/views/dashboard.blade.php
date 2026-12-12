@@ -11,10 +11,13 @@
 <div class="row g-3 mb-4">
     @if ($isEmployeePortal)
         <div class="col-6 col-lg-4">
-            <x-stat-card label="My Projects" :value="number_format($summary['projects'])" icon="bi-building" accent="primary" :href="$user->can('projects.view') ? route('projects.index') : null" />
+            <x-stat-card label="Projects" :value="number_format($summary['projects'])" icon="bi-building" accent="primary" :href="$user->can('projects.view') ? route('projects.index') : null" />
         </div>
         <div class="col-6 col-lg-4">
-            <x-stat-card label="My Works" :value="number_format($summary['works_count'])" icon="bi-list-check" accent="info" :href="$user->can('works.view') ? route('works.index') : null" />
+            <x-stat-card label="Works" :value="number_format($summary['works_count'])" icon="bi-list-check" accent="info" :href="$user->can('works.view') ? route('works.index') : null" />
+        </div>
+        <div class="col-6 col-lg-4">
+            <x-stat-card label="Assigned Works" :value="number_format($summary['assigned_works'])" icon="bi-person-check" accent="warning" :href="$user->can('works.view') ? route('works.index', ['employee_id' => $user->linkedEmployee()->id]) : null" />
         </div>
     @else
         <div class="col-6 col-lg-4">
@@ -23,19 +26,19 @@
         <div class="col-6 col-lg-4">
             <x-stat-card label="Total Customers" :value="number_format($summary['clients'])" icon="bi-people" accent="info" :href="$user->can('clients.view') ? route('clients.index') : null" />
         </div>
+        <div class="col-6 col-lg-4">
+            <x-stat-card label="Purchase Value" :value="'₹'.number_format($summary['purchase_value'], 2)" icon="bi-cart3" accent="warning" :href="$user->can('purchases.view') ? route('purchases.index') : null" />
+        </div>
+        <div class="col-6 col-lg-4">
+            <x-stat-card label="Expenses" :value="'₹'.number_format($summary['expenses'], 2)" icon="bi-receipt" accent="danger" :href="$user->can('expenses.view') ? route('expenses.index') : null" />
+        </div>
+        <div class="col-6 col-lg-4">
+            <x-stat-card label="Collections" :value="'₹'.number_format($summary['collections'], 2)" icon="bi-cash-coin" accent="success" :href="$user->can('payments.view') ? route('payments.index') : null" />
+        </div>
+        <div class="col-6 col-lg-4">
+            <x-stat-card label="Work Expenses" :value="'₹'.number_format($summary['work_expenses'], 2)" icon="bi-hammer" accent="secondary" :href="$user->can('works.view') ? route('works.index') : null" />
+        </div>
     @endif
-    <div class="col-6 col-lg-4">
-        <x-stat-card label="Purchase Value" :value="'₹'.number_format($summary['purchase_value'], 2)" icon="bi-cart3" accent="warning" :href="(!$isEmployeePortal && $user->can('purchases.view')) ? route('purchases.index') : null" />
-    </div>
-    <div class="col-6 col-lg-4">
-        <x-stat-card label="Expenses" :value="'₹'.number_format($summary['expenses'], 2)" icon="bi-receipt" accent="danger" :href="(!$isEmployeePortal && $user->can('expenses.view')) ? route('expenses.index') : null" />
-    </div>
-    <div class="col-6 col-lg-4">
-        <x-stat-card label="Collections" :value="'₹'.number_format($summary['collections'], 2)" icon="bi-cash-coin" accent="success" :href="(!$isEmployeePortal && $user->can('payments.view')) ? route('payments.index') : null" />
-    </div>
-    <div class="col-6 col-lg-4">
-        <x-stat-card label="Work Expenses" :value="'₹'.number_format($summary['work_expenses'], 2)" icon="bi-hammer" accent="secondary" :href="$user->can('works.view') ? route('works.index') : null" />
-    </div>
 </div>
 
 @if (! $isEmployeePortal)
@@ -51,7 +54,7 @@
         </div>
         <div class="d-flex flex-wrap gap-2">
             @foreach($salaryDueToday as $emp)
-            <a href="{{ route('salary-payments.bulk', ['month' => now()->month, 'year' => now()->year]) }}"
+            <a href="{{ route('salary-payments.bulk', ['month' => now()->month, 'year' => now()->year, 'due_today' => 1]) }}"
                class="badge bg-white text-dark border text-decoration-none d-flex align-items-center gap-1"
                style="font-size:.8rem;padding:.35em .65em">
                 <i class="bi bi-person-fill text-warning"></i>
@@ -63,7 +66,7 @@
             @endforeach
         </div>
         <div class="mt-2">
-            <a href="{{ route('salary-payments.bulk', ['month' => now()->month, 'year' => now()->year]) }}"
+            <a href="{{ route('salary-payments.bulk', ['month' => now()->month, 'year' => now()->year, 'due_today' => 1]) }}"
                class="btn btn-warning btn-sm">
                 <i class="bi bi-cash-coin me-1"></i>Process Payroll
             </a>
@@ -71,74 +74,17 @@
     </div>
 </div>
 @endif
-
-{{-- Meetings (contractor users only) --}}
-<div class="row g-3 mb-4">
-    <div class="col-12 col-xl-6">
-        <x-card :flush="true" class="h-100 border-warning">
-            <x-slot:title><i class="bi bi-calendar-event me-1 text-warning"></i>Today's Meetings</x-slot:title>
-            <x-slot:actions><span class="badge badge-soft-warning">{{ today()->format('d M Y') }}</span></x-slot:actions>
-            @if ($todaysMeetings->isEmpty())
-                <div class="empty-inline"><i class="bi bi-calendar-check d-block fs-4 mb-1"></i>No meetings today.</div>
-            @else
-                <ul class="feed">
-                    @foreach ($todaysMeetings as $visit)
-                        <li class="feed-item align-items-center">
-                            <div class="deadline-date">
-                                <span class="day">{{ $visit->next_meeting_date->format('d') }}</span>
-                                <span class="month">{{ $visit->next_meeting_date->format('M') }}</span>
-                            </div>
-                            <div class="flex-grow-1 min-w-0">
-                                <span class="row-title d-block text-truncate">{{ $visit->purpose ?? 'Visit' }}</span>
-                                <div class="feed-meta text-truncate">{{ $visit->client?->name }}@if($visit->location) · {{ $visit->location }}@endif</div>
-                            </div>
-                            <span class="badge badge-soft-warning">Today</span>
-                        </li>
-                    @endforeach
-                </ul>
-            @endif
-        </x-card>
-    </div>
-    <div class="col-12 col-xl-6">
-        <x-card :flush="true" class="h-100">
-            <x-slot:title><i class="bi bi-calendar-week me-1 text-info"></i>Upcoming Meetings</x-slot:title>
-            <x-slot:actions><span class="small text-muted">Next 30 days</span></x-slot:actions>
-            @if ($upcomingMeetings->isEmpty())
-                <div class="empty-inline"><i class="bi bi-calendar d-block fs-4 mb-1"></i>No upcoming meetings.</div>
-            @else
-                <ul class="feed">
-                    @foreach ($upcomingMeetings as $visit)
-                        @php $daysAway = (int) today()->diffInDays($visit->next_meeting_date, false); @endphp
-                        <li class="feed-item align-items-center">
-                            <div class="deadline-date">
-                                <span class="day">{{ $visit->next_meeting_date->day }}</span>
-                                <span class="month">{{ $visit->next_meeting_date->format('M') }}</span>
-                            </div>
-                            <div class="flex-grow-1 min-w-0">
-                                <span class="row-title d-block text-truncate">{{ $visit->purpose ?? 'Visit' }}</span>
-                                <div class="feed-meta text-truncate">{{ $visit->client?->name }}@if($visit->location) · {{ $visit->location }}@endif</div>
-                            </div>
-                            <span @class(['badge text-nowrap', 'badge-soft-info' => $daysAway > 2, 'badge-soft-warning' => $daysAway <= 2])>
-                                {{ $daysAway === 1 ? 'Tomorrow' : "In {$daysAway} days" }}
-                            </span>
-                        </li>
-                    @endforeach
-                </ul>
-            @endif
-        </x-card>
-    </div>
-</div>
 @endif
 
 {{-- Recent Projects + Deadlines / My Works --}}
 <div class="row g-3">
     <div class="{{ $isEmployeePortal ? 'col-12 col-xl-7' : 'col-12 col-xl-8' }}">
-        <x-table-card :title="$isEmployeePortal ? 'My Projects' : 'Recent Projects'" class="h-100">
+        <x-table-card :title="'Recent Projects'" class="h-100">
             <x-slot:headerActions>
                 @can('projects.view') <a href="{{ route('projects.index') }}" class="card-link">View All</a> @endcan
             </x-slot:headerActions>
             @if ($recentProjects->isEmpty())
-                <x-empty-state icon="bi-building" title="No projects yet" :message="$isEmployeePortal ? 'No projects have been assigned to you yet.' : 'You haven\'t created any projects yet.'" />
+                <x-empty-state icon="bi-building" title="No projects yet" :message="$isEmployeePortal ? 'There are no projects yet.' : 'You haven\'t created any projects yet.'" />
             @else
                 <table class="table table-hover align-middle">
                     <thead>
@@ -181,12 +127,12 @@
     <div class="{{ $isEmployeePortal ? 'col-12 col-xl-5' : 'col-12 col-xl-4' }}">
         @if ($isEmployeePortal)
             {{-- My Works listing for employee portal --}}
-            <x-table-card title="My Works" class="h-100">
+            <x-table-card title="Recent Works" class="h-100">
                 <x-slot:headerActions>
                     @can('works.view') <a href="{{ route('works.index') }}" class="card-link">View All</a> @endcan
                 </x-slot:headerActions>
                 @if ($employeeWorks->isEmpty())
-                    <x-empty-state icon="bi-list-check" title="No works yet" message="No works have been assigned to you yet." />
+                    <x-empty-state icon="bi-list-check" title="No works yet" message="There are no works yet." />
                 @else
                     <table class="table table-hover align-middle">
                         <thead>

@@ -11,6 +11,10 @@
     </x-slot:actions>
 </x-page-header>
 
+@php
+    $periods = ['all' => 'All', 'this_month' => 'This Month', 'last_month' => 'Last Month', 'last_60_days' => 'Last 60 Days', 'last_180_days' => 'Last 180 Days', 'custom' => 'Custom Range'];
+@endphp
+
 {{-- Filters --}}
 <form method="get" action="{{ route('reports.work-updates') }}" class="mb-4 d-print-none" id="wuFilterForm">
     <div class="card">
@@ -20,6 +24,47 @@
                     <label class="form-label small mb-1 text-muted">Search Work Title</label>
                     <input type="text" class="form-control form-control-sm" name="search"
                         value="{{ $filters['search'] }}" placeholder="Search work title…" />
+                </div>
+                <div class="col-sm-6 col-md-2">
+                    <label class="form-label small mb-1 text-muted">Date</label>
+                    <div class="cs-wrapper cs-sm" id="wuPeriodWrapper">
+                        <div class="cs-trigger">
+                            <span class="cs-value">{{ $periods[$filters['period']] }}</span>
+                            <i class="bi bi-chevron-down cs-arrow"></i>
+                        </div>
+                        <div class="cs-panel">
+                            <div class="cs-list">
+                                @foreach($periods as $val => $label)
+                                    <div class="cs-item" data-value="{{ $val }}">{{ $label }}</div>
+                                @endforeach
+                            </div>
+                        </div>
+                        <input type="hidden" name="period" id="wuPeriodInput" value="{{ $filters['period'] }}">
+                    </div>
+                </div>
+                @foreach(['date_from' => 'From', 'date_to' => 'To'] as $field => $label)
+                    <div class="col-sm-6 col-md-auto wu-custom-date {{ $filters['period'] === 'custom' ? '' : 'd-none' }}">
+                        <label class="form-label small mb-1 text-muted" for="wu_{{ $field }}">{{ $label }}</label>
+                        <input type="date" class="form-control form-control-sm" name="{{ $field }}" id="wu_{{ $field }}"
+                            value="{{ $filters['period'] === 'custom' ? $filters[$field] : '' }}">
+                    </div>
+                @endforeach
+                <div class="col-sm-6 col-md-2">
+                    <label class="form-label small mb-1 text-muted">Project Type</label>
+                    <div class="cs-wrapper cs-sm" id="wuTypeWrapper">
+                        <div class="cs-trigger">
+                            <span class="cs-value">{{ ['site' => 'Site Projects', 'office' => 'Office Projects'][$filters['project_type']] ?? 'All Types' }}</span>
+                            <i class="bi bi-chevron-down cs-arrow"></i>
+                        </div>
+                        <div class="cs-panel">
+                            <div class="cs-list">
+                                <div class="cs-item" data-value="">All Types</div>
+                                <div class="cs-item" data-value="site">Site Projects</div>
+                                <div class="cs-item" data-value="office">Office Projects</div>
+                            </div>
+                        </div>
+                        <input type="hidden" name="project_type" id="wuTypeInput" value="{{ $filters['project_type'] ?? '' }}">
+                    </div>
                 </div>
                 <div class="col-sm-6 col-md-2">
                     <label class="form-label small mb-1 text-muted">Project</label>
@@ -42,6 +87,7 @@
                         <input type="hidden" name="project_id" id="wuProjInput" value="{{ $filters['project_id'] ?? '' }}">
                     </div>
                 </div>
+                @if($allEmployees->isNotEmpty())
                 <div class="col-sm-6 col-md-2">
                     <label class="form-label small mb-1 text-muted">Employee</label>
                     <div class="cs-wrapper cs-sm" id="wuEmpWrapper">
@@ -63,6 +109,7 @@
                         <input type="hidden" name="employee_id" id="wuEmpInput" value="{{ $filters['employee_id'] ?? '' }}">
                     </div>
                 </div>
+                @endif
                 <div class="col-sm-6 col-md-2">
                     <label class="form-label small mb-1 text-muted">Status</label>
                     <div class="cs-wrapper cs-sm" id="wuStatusWrapper">
@@ -83,21 +130,11 @@
                         <input type="hidden" name="status" id="wuStatusInput" value="{{ $filters['status'] ?? '' }}">
                     </div>
                 </div>
-                <div class="col-sm-6 col-md-auto">
-                    <label class="form-label small mb-1 text-muted">From Date</label>
-                    <input type="date" class="form-control form-control-sm" name="date_from"
-                        value="{{ $filters['date_from'] }}">
-                </div>
-                <div class="col-sm-6 col-md-auto">
-                    <label class="form-label small mb-1 text-muted">To Date</label>
-                    <input type="date" class="form-control form-control-sm" name="date_to"
-                        value="{{ $filters['date_to'] }}">
-                </div>
                 <div class="col-auto d-flex gap-2 mt-1">
                     <button type="submit" class="btn btn-primary btn-sm">
                         <i class="bi bi-funnel me-1"></i>Apply Filter
                     </button>
-                    @if($filters['search'] || $filters['employee_id'] || $filters['project_id'] || $filters['status'] || $filters['date_from'] || $filters['date_to'])
+                    @if($filters['search'] || $filters['employee_id'] || $filters['project_id'] || $filters['status'] || $filters['project_type'] || $filters['period'] !== 'all')
                         <a href="{{ route('reports.work-updates') }}" class="btn btn-outline-secondary btn-sm">
                             <i class="bi bi-x me-1"></i>Clear
                         </a>
@@ -114,14 +151,13 @@
     <div class="wu-ph-body">
         <div>
             <div class="wu-ph-title">Work Updates Report</div>
-            @if($filters['date_from'] || $filters['date_to'])
-                <div class="wu-ph-sub">
-                    Period:
-                    {{ $filters['date_from'] ? \Carbon\Carbon::parse($filters['date_from'])->format('d M Y') : '—' }}
-                    &ndash;
-                    {{ $filters['date_to']   ? \Carbon\Carbon::parse($filters['date_to'])->format('d M Y')   : '—' }}
-                </div>
-            @endif
+            <div class="wu-ph-sub">
+                Period: {{ $periods[$filters['period']] }}
+                @if($filters['date_from'] || $filters['date_to'])
+                    ({{ $filters['date_from'] ? \Carbon\Carbon::parse($filters['date_from'])->format('d M Y') : '—' }} &ndash; {{ $filters['date_to'] ? \Carbon\Carbon::parse($filters['date_to'])->format('d M Y') : '—' }})
+                @endif
+                @if($filters['project_type']) &middot; {{ ucfirst($filters['project_type']) }} Projects @endif
+            </div>
         </div>
         <div class="wu-ph-meta">
             <div>Generated: {{ now()->format('d M Y') }}</div>
@@ -208,7 +244,7 @@
                     {{-- Column 4: Status --}}
                     <td>
                         @if($work->status)
-                            <span class="badge {{ $work->status->badgeClass() }}">{{ $work->status->label() }}</span>
+                            <span class="badge {{ $work->statusBadgeClass() }}">{{ $work->statusLabel() }}</span>
                         @else
                             <span class="text-muted">—</span>
                         @endif
@@ -376,11 +412,24 @@
         var input = document.getElementById(inputId);
         var orig  = cs._select.bind(cs);
         cs._select = function (v, l) { orig(v, l); input.value = v; form.submit(); };
-        if (input.value) cs._select(input.value, input.value);
     }
 
+    var period = new CustomSelect('wuPeriodWrapper');
+    var selectPeriod = period._select.bind(period);
+    period._select = function (v, l) {
+        selectPeriod(v, l);
+        document.getElementById('wuPeriodInput').value = v;
+        // Custom waits for dates and Apply Filter.
+        document.querySelectorAll('.wu-custom-date').forEach(function (el) { el.classList.toggle('d-none', v !== 'custom'); });
+        if (v !== 'custom') form.submit();
+    };
+    autoSubmitCs('wuTypeWrapper',   'wuTypeInput');
+    // A project from the other type would leave the report empty.
+    document.getElementById('wuTypeWrapper').addEventListener('click', function (e) {
+        if (e.target.closest('.cs-item')) document.getElementById('wuProjInput').value = '';
+    }, true);
     autoSubmitCs('wuProjWrapper',   'wuProjInput');
-    autoSubmitCs('wuEmpWrapper',    'wuEmpInput');
+    if (document.getElementById('wuEmpWrapper')) autoSubmitCs('wuEmpWrapper', 'wuEmpInput');
     autoSubmitCs('wuStatusWrapper', 'wuStatusInput');
 })();
 </script>

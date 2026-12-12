@@ -29,7 +29,7 @@
                             @endforeach
                         </div>
                         <div class="cs-footer">
-                            <button type="button" class="cs-add-btn" id="workTitleAddBtn">
+                            <button type="button" @class(['cs-add-btn', 'd-none' => auth()->user()->isEmployeePortal()]) id="workTitleAddBtn">
                                 <i class="bi bi-plus-circle"></i> Add new title
                             </button>
                         </div>

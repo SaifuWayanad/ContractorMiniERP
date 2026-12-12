@@ -34,6 +34,8 @@ class WorkRequest extends FormRequest
             'title' => ['required', 'string', 'max:150'],
             'description' => ['nullable', 'string', 'max:5000'],
             'assigned_to' => ['nullable', 'integer', Rule::exists('users', 'id')->where('contractor_id', $contractorId)->where('status', UserStatus::Active->value)->whereNull('deleted_at')],
+            'employee_ids' => ['nullable', 'array'],
+            'employee_ids.*' => ['integer', Rule::exists('employees', 'id')->where('contractor_id', $contractorId)],
             'priority' => ['required', Rule::enum(WorkPriority::class)],
             'status' => ['required', Rule::enum(WorkStatus::class)],
             'start_date' => ['nullable', 'date'],

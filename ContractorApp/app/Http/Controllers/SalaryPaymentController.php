@@ -25,10 +25,13 @@ class SalaryPaymentController extends Controller
 
         $linkedEmployee = $request->user()->linkedEmployee();
 
+        // No month in the URL means this month; an empty one means "All Months".
+        $month = $request->has('month') ? $request->string('month')->value() : now()->format('Y-m');
+
         $filters = [
             'search'      => $request->string('search')->trim()->value(),
             'employee_id' => $linkedEmployee ? $linkedEmployee->id : ($request->integer('employee_id') ?: null),
-            'month'       => $request->string('month')->value() ?: null,
+            'month'       => preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $month) ? $month : null,
         ];
 
         $baseQuery = SalaryPayment::with('employee')
@@ -77,6 +80,11 @@ class SalaryPaymentController extends Controller
             ->get()
             ->keyBy('employee_id');
 
+        // Set when opened from the dashboard's "salary due today" alert: pre-select only those employees.
+        $dueTodayIds = $request->boolean('due_today')
+            ? $employees->where('salary_date', now()->day)->pluck('id')->diff($existing->keys())->values()->all()
+            : null;
+
         // Build per-employee attendance + expense data
         $employeeData = [];
         foreach ($employees as $emp) {
@@ -124,11 +132,12 @@ class SalaryPaymentController extends Controller
             ];
         }
 
-        $paymentMethods = SalaryPaymentMethod::orderBy('name')->pluck('name');
+        // Bank Transfer is the default, so it is always offered.
+        $paymentMethods = SalaryPaymentMethod::orderBy('name')->pluck('name')->push('Bank Transfer')->unique()->sort()->values();
         $statuses       = SalaryPaymentStatus::options();
         $months         = array_combine(range(1, 12), ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']);
 
-        return view('salary-payments.bulk', compact('employees', 'employeeData', 'existing', 'month', 'year', 'paymentMethods', 'statuses', 'months'));
+        return view('salary-payments.bulk', compact('employees', 'employeeData', 'existing', 'month', 'year', 'paymentMethods', 'statuses', 'months', 'dueTodayIds'));
     }
 
     /** Returns [periodStart, periodEnd] for the given month/year and employee cycle day. */
@@ -159,6 +168,7 @@ class SalaryPaymentController extends Controller
             'rows.*.include'       => ['nullable'],
             'rows.*.amount'        => ['nullable', 'numeric', 'min:0'],
             'rows.*.notes'         => ['nullable', 'string', 'max:500'],
+            'rows.*.reimbursements' => ['nullable', 'numeric', 'min:0'],
             'rows.*.expense_ids'   => ['nullable', 'array'],
             'rows.*.expense_ids.*' => ['integer'],
         ]);
@@ -183,6 +193,7 @@ class SalaryPaymentController extends Controller
                     ['employee_id' => (int) $employeeId, 'period_month' => $month, 'period_year' => $year],
                     [
                         'amount'         => $amount,
+                        'reimbursements' => (float) ($data['reimbursements'] ?? 0),
                         'payment_date'   => $validated['payment_date'],
                         'payment_method' => $validated['payment_method'] ?: null,
                         'status'         => $validated['status'],
@@ -227,7 +238,13 @@ class SalaryPaymentController extends Controller
             );
         }
 
-        return back()->with('toast', "Saved {$saved} salary payment(s).");
+        if ($saved === 0) {
+            return back()->with('toast', 'No payments saved. Select an employee with an amount above zero.');
+        }
+
+        // The list filters by month, so open the month that was just paid.
+        return to_route('salary-payments.index', ['month' => sprintf('%d-%02d', $year, $month)])
+            ->with('toast', "Saved {$saved} salary payment(s).");
     }
 
     public function calculate(Request $request): View
@@ -287,7 +304,7 @@ class SalaryPaymentController extends Controller
             'attendanceSummary'  => $attendanceSummary,
             'pendingExpenses'    => $pendingExpenses,
             'suggestedAmount'    => $suggestedAmount,
-            'paymentMethods'     => SalaryPaymentMethod::orderBy('name')->pluck('name'),
+            'paymentMethods'     => SalaryPaymentMethod::orderBy('name')->pluck('name')->push('Bank Transfer')->unique()->sort()->values(),
             'statuses'           => SalaryPaymentStatus::options(),
             'months'             => array_combine(range(1, 12), ['January','February','March','April','May','June','July','August','September','October','November','December']),
         ]);
@@ -303,6 +320,7 @@ class SalaryPaymentController extends Controller
             'period_year'  => now()->year,
             'payment_date' => today()->format('Y-m-d'),
             'status'       => SalaryPaymentStatus::Paid->value,
+            'payment_method' => 'Bank Transfer',
         ])));
     }
 
@@ -327,7 +345,8 @@ class SalaryPaymentController extends Controller
             }
         });
 
-        return to_route('salary-payments.index')->with('toast', 'Salary payment recorded.');
+        return to_route('salary-payments.index', ['month' => sprintf('%d-%02d', $data['period_year'], $data['period_month'])])
+            ->with('toast', 'Salary payment recorded.');
     }
 
     public function edit(SalaryPayment $salaryPayment): View
@@ -350,9 +369,26 @@ class SalaryPaymentController extends Controller
     {
         $this->authorize('delete', $salaryPayment);
 
-        $salaryPayment->delete();
+        DB::transaction(function () use ($salaryPayment): void {
+            // Expenses reimbursed by this payment become payable again.
+            Expense::where('reimbursed_in_salary_payment_id', $salaryPayment->id)->update([
+                'reimbursement_status'            => ReimbursementStatus::Pending->value,
+                'reimbursed_in_salary_payment_id' => null,
+            ]);
 
-        return to_route('salary-payments.index')->with('toast', 'Salary payment deleted.');
+            $salaryPayment->delete();
+
+            // Keep the bulk payroll summary expense in step with the remaining payments.
+            $summary = Expense::where('reference_number', "PAYROLL-{$salaryPayment->period_year}-{$salaryPayment->period_month}")->first();
+            if ($summary) {
+                $remaining = SalaryPayment::where('period_year', $salaryPayment->period_year)
+                    ->where('period_month', $salaryPayment->period_month)
+                    ->sum('amount');
+                $remaining > 0 ? $summary->update(['amount' => $remaining, 'notes' => null]) : $summary->delete();
+            }
+        });
+
+        return back()->with('toast', 'Salary payment revoked.');
     }
 
     /** @return array<string, mixed> */
@@ -362,7 +398,7 @@ class SalaryPaymentController extends Controller
             'payment'        => $payment,
             'employees'      => Employee::orderBy('name')->pluck('name', 'id'),
             'statuses'       => SalaryPaymentStatus::options(),
-            'paymentMethods' => SalaryPaymentMethod::orderBy('name')->pluck('name'),
+            'paymentMethods' => SalaryPaymentMethod::orderBy('name')->pluck('name')->push('Bank Transfer')->unique()->sort()->values(),
             'months'         => array_combine(range(1, 12), ['January','February','March','April','May','June','July','August','September','October','November','December']),
         ];
     }

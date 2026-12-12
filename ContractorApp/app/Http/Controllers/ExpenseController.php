@@ -9,9 +9,11 @@ use App\Models\Employee;
 use App\Models\Expense;
 use App\Models\Project;
 use App\Models\ProjectPayment;
+use App\Models\SalaryPayment;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 use Illuminate\View\View;
 
@@ -27,10 +29,13 @@ class ExpenseController extends Controller
             'client_id'  => $request->integer('client_id') ?: null,
             'project_id' => $request->integer('project_id') ?: null,
             'category'   => $request->string('category')->trim()->value() ?: null,
+            'section'    => in_array($request->string('section')->value(), ['office', 'projects'], true) ? $request->string('section')->value() : null,
         ];
 
         $expenses = Expense::query()
             ->with('project:id,name')
+            ->withoutPayrollSummaries()
+            ->section($filters['section'])
             ->when($filters['client_id'], fn (Builder $q, int $cid) => $q->whereHas('project', fn (Builder $p) => $p->where('client_id', $cid)))
             ->when($filters['project_id'], fn (Builder $q, int $pid) => $q->where('project_id', $pid))
             ->when($filters['category'], fn (Builder $q, string $cat) => $q->where('category', $cat))
@@ -39,10 +44,39 @@ class ExpenseController extends Controller
                 $q->where('heading', 'like', $like)
                     ->orWhere('category', 'like', $like);
             }))
-            ->orderByDesc('expense_date')
-            ->orderByDesc('id')
-            ->paginate($this->perPage())
-            ->withQueryString();
+            ->get();
+
+        $includeSalaries = $filters['section'] !== 'projects'
+            && ! $filters['client_id'] && ! $filters['project_id']
+            && in_array($filters['category'], [null, SalaryPayment::EXPENSE_CATEGORY], true)
+            && $request->user()->can('viewAny', SalaryPayment::class);
+
+        $salaries = $includeSalaries
+            ? SalaryPayment::query()
+                ->asOfficeExpense()
+                ->with('employee:id,name')
+                ->when($search !== '' && stripos(SalaryPayment::EXPENSE_CATEGORY, $search) === false,
+                    fn (Builder $q) => $q->whereHas('employee', fn (Builder $e) => $e->where('name', 'like', '%'.$search.'%')))
+                ->get()
+                ->filter(fn (SalaryPayment $salary): bool => $salary->officeAmount() > 0)
+            : collect();
+
+        $entries = $expenses->toBase()
+            ->concat($salaries)
+            ->sortByDesc(fn ($entry) => $entry instanceof SalaryPayment ? $entry->payment_date : $entry->expense_date)
+            ->values();
+
+        $officeTotal = $expenses->whereNull('project_id')->sum('amount') + $salaries->sum(fn (SalaryPayment $salary) => $salary->officeAmount());
+        $projectTotal = $expenses->whereNotNull('project_id')->sum('amount');
+
+        $page = LengthAwarePaginator::resolveCurrentPage();
+        $paginated = new LengthAwarePaginator(
+            $entries->forPage($page, $this->perPage())->values(),
+            $entries->count(),
+            $this->perPage(),
+            $page,
+            ['path' => $request->url(), 'query' => $request->query()],
+        );
 
         $clients  = Client::orderBy('name')->pluck('name', 'id');
         $projects = $filters['client_id']
@@ -50,7 +84,9 @@ class ExpenseController extends Controller
             : Project::orderBy('name')->pluck('name', 'id');
 
         return view('expenses.index', [
-            'expenses'   => $expenses,
+            'expenses'   => $paginated,
+            'officeTotal'  => $officeTotal,
+            'projectTotal' => $projectTotal,
             'filters'    => $filters,
             'clients'    => $clients,
             'projects'   => $projects,

@@ -43,6 +43,10 @@ class Work extends Model
     protected static function booted(): void
     {
         static::saving(function (Work $work): void {
+            if ($work->isDirty('status') && ! $work->isDirty('custom_status')) {
+                $work->custom_status = null;
+            }
+
             if ($work->isDirty('status')) {
                 $work->completed_at = $work->status === WorkStatus::Completed ? now() : null;
             }
@@ -135,6 +139,25 @@ class Work extends Model
             && $this->due_date->isPast()
             && ! $this->due_date->isToday()
             && in_array($this->status, WorkStatus::open(), true);
+    }
+
+    /** @return HasMany<ActivityLog, $this> */
+    public function reassignments(): HasMany
+    {
+        return $this->hasMany(ActivityLog::class, 'entity_id')
+            ->where('entity_type', 'work')
+            ->where('action', 'reassigned')
+            ->latest('id');
+    }
+
+    public function statusLabel(): string
+    {
+        return $this->custom_status ?? $this->status->label();
+    }
+
+    public function statusBadgeClass(): string
+    {
+        return $this->custom_status ? 'badge-soft-primary' : $this->status->badgeClass();
     }
 
     public function activityLabel(): string

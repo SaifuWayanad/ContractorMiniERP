@@ -211,7 +211,7 @@
             </div>
         </div>
         {{-- Discount inline editor --}}
-        @can('update', $project)
+        @if (! auth()->user()->isEmployeePortal() && auth()->user()->can('update', $project))
         <div class="d-flex align-items-center gap-3 mb-4">
             <div class="text-muted small">
                 <span class="fw-semibold">Discount:</span>
@@ -238,7 +238,7 @@
                 <button type="button" class="btn btn-outline-secondary btn-sm" id="cancelDiscountForm">Cancel</button>
             </form>
         </div>
-        @endcan
+        @endif
 
         <hr class="my-3">
         @endcanany
@@ -522,14 +522,14 @@
     <div class="tab-pane fade" id="meetings" role="tabpanel">
         <div class="p-3 border-bottom d-flex justify-content-between align-items-center">
             <h6 class="mb-0"><i class="bi bi-journal-text me-1"></i>Meeting History</h6>
-            @can('update', $project)
+            @if (! auth()->user()->isEmployeePortal() && auth()->user()->can('update', $project))
                 <button type="button" class="btn btn-sm btn-primary" id="toggleLogMeeting">
                     <i class="bi bi-plus-circle me-1"></i>Log Meeting
                 </button>
-            @endcan
+            @endif
         </div>
 
-        @can('update', $project)
+        @if (! auth()->user()->isEmployeePortal() && auth()->user()->can('update', $project))
         <div class="p-3 border-bottom" id="logMeetingFormWrap" style="display:none;">
             <form method="post" action="{{ route('projects.meetings.store', $project) }}" id="logMeetingForm">
                 @csrf
@@ -555,7 +555,7 @@
                 </div>
             </form>
         </div>
-        @endcan
+        @endif
 
         @if ($meetings->isEmpty())
             <div class="empty-state"><i class="bi bi-journal-text d-block"></i><p>No meetings logged yet.</p></div>
@@ -575,14 +575,14 @@
                                 · {{ $meeting->created_at->diffForHumans() }}
                             </div>
                         </div>
-                        @can('update', $project)
+                        @if (! auth()->user()->isEmployeePortal() && auth()->user()->can('update', $project))
                             <form method="post" action="{{ route('projects.meetings.destroy', [$project, $meeting]) }}" class="flex-shrink-0 ms-2">
                                 @csrf @method('DELETE')
                                 <button type="submit" class="btn-action btn-action-danger" onclick="return confirm('Remove this meeting entry?')" title="Delete">
                                     <i class="bi bi-trash3"></i>
                                 </button>
                             </form>
-                        @endcan
+                        @endif
                     </li>
                 @endforeach
             </ul>

@@ -5,7 +5,7 @@
 @use('Illuminate\Support\Number')
 
 @section('content')
-<x-page-header title="Expense Report" subtitle="Transaction-wise expenses across all projects." />
+<x-page-header title="Expense Report" subtitle="Transaction-wise office and project expenses." />
 
 @php
 $periodLabels = ['today'=>'Today','this_week'=>'This Week','this_month'=>'This Month','last_month'=>'Last Month','this_year'=>'This Year','all_time'=>'All Time','custom'=>'Custom…'];
@@ -33,8 +33,8 @@ $periodLabels = ['today'=>'Today','this_week'=>'This Week','this_month'=>'This M
     </div>
     <div class="col-6 col-md-3">
         <div class="kpi-card kpi-yellow h-100">
-            <div class="kpi-label"><i class="bi bi-building me-1"></i>Projects</div>
-            <div class="kpi-value">{{ $rows->pluck('project')->filter()->pluck('id')->unique()->count() }}</div>
+            <div class="kpi-label"><i class="bi bi-building me-1"></i>Project Expenses</div>
+            <div class="kpi-value">{{ Number::currency((float) $projectTotal, 'INR', 'en_IN', 0) }}</div>
         </div>
     </div>
 </div>
@@ -73,6 +73,23 @@ $periodLabels = ['today'=>'Today','this_week'=>'This Week','this_month'=>'This M
                         value="{{ $period === 'custom' ? $dateTo : '' }}"
                         onchange="document.getElementById('expensesFilterForm').submit()" />
                 </div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-md-2">
+            <label class="form-label form-label-sm fw-semibold">Section</label>
+            <div class="cs-wrapper cs-sm" id="expSectionWrapper">
+                <div class="cs-trigger">
+                    <span class="cs-value {{ $section ? '' : 'cs-placeholder' }}">{{ ['office' => 'Office', 'projects' => 'Projects'][$section] ?? 'Office & projects' }}</span>
+                    <i class="bi bi-chevron-down cs-arrow"></i>
+                </div>
+                <div class="cs-panel">
+                    <div class="cs-list">
+                        <div class="cs-item" data-value="">Office &amp; projects</div>
+                        <div class="cs-item" data-value="office">Office</div>
+                        <div class="cs-item" data-value="projects">Projects</div>
+                    </div>
+                </div>
+                <input type="hidden" name="section" id="expSectionInput" value="{{ $section ?? '' }}">
             </div>
         </div>
         <div class="col-sm-6 col-md-3">
@@ -117,7 +134,7 @@ $periodLabels = ['today'=>'Today','this_week'=>'This Week','this_month'=>'This M
                 <input type="hidden" name="category" id="expCategoryInput" value="{{ $categoryFilter ?? '' }}">
             </div>
         </div>
-        @if($projectId || $categoryFilter || $period !== 'all_time')
+        @if($section || $projectId || $categoryFilter || $period !== 'all_time')
         <div class="col-auto align-self-end">
             <a href="{{ route('reports.expenses') }}" class="btn btn-outline-secondary btn-sm">Clear</a>
         </div>
@@ -215,6 +232,7 @@ function handleExpPeriodChange(val) {
     var periodCs = bindCs('expPeriodWrapper', 'expPeriodInput', false);
     var periodOrig = periodCs._select.bind(periodCs);
     periodCs._select = function(v, l) { periodOrig(v, l); handleExpPeriodChange(v); };
+    bindCs('expSectionWrapper', 'expSectionInput', true);
     bindCs('expProjectWrapper', 'expProjectInput', true);
     bindCs('expCategoryWrapper', 'expCategoryInput', true);
 })();

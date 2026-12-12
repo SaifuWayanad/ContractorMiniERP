@@ -23,6 +23,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'contractor' => EnsureContractorUser::class,
             'admin' => EnsureAdminUser::class,
             'admin_or_contractor' => EnsureAdminOrContractorUser::class,
+            'portal' => \App\Http\Middleware\EnforcePortalSections::class,
         ]);
 
         $middleware->redirectGuestsTo(fn () => route('login'));

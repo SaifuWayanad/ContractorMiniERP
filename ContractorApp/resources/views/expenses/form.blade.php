@@ -12,7 +12,7 @@
     <div class="card-body">
         <x-form.section title="Expense Details" :first="true">
 
-            <x-form.select name="project_id" label="Project" :options="$projects" :value="$expense->project_id" placeholder="Select project" :required="true" />
+            <x-form.select name="project_id" label="Project" :options="$projects" :value="$expense->project_id" placeholder="Office (no project)" help="Leave as Office for rent, bills and other overheads." />
 
             <x-form.input name="expense_date" label="Date" type="date" :value="$expense->expense_date?->format('Y-m-d') ?? today()->format('Y-m-d')" :required="true" col="col-md-4" />
 

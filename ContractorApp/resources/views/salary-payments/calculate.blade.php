@@ -192,7 +192,7 @@
                         <div class="col-6">
                             <label class="form-label fw-semibold">Reimbursements (₹)</label>
                             <input type="number" step="0.01" min="0" class="form-control" name="reimbursements" id="reimbursements"
-                                value="{{ old('reimbursements', $pendingExpenses->sum('amount')) }}" readonly />
+                                value="{{ old('reimbursements', $pendingExpenses->sum('amount')) }}" />
                         </div>
                         <div class="col-6">
                             <label class="form-label fw-semibold">Total Amount (₹) <span class="text-danger">*</span></label>
@@ -338,6 +338,7 @@
     var pmIn = document.getElementById('calcPmInput');
     var origP = pmCs._select.bind(pmCs);
     pmCs._select = function(v, l) { origP(v, l); pmIn.value = v; };
+    pmCs._select(pmIn.value || 'Bank Transfer', pmIn.value || 'Bank Transfer');
 
     // Auto-calculate total
     var baseEl    = document.getElementById('baseAmount');
@@ -358,23 +359,31 @@
     function recalcTotal() {
         var base = parseFloat(baseEl?.value || 0);
         var deduct = parseFloat(deductEl?.value || 0);
-        var reimb = calcReimbursements();
-        if (reimburseEl) reimburseEl.value = reimb.toFixed(2);
+        var reimb = parseFloat(reimburseEl?.value || 0);
         if (totalEl) totalEl.value = Math.max(0, base - deduct + reimb).toFixed(2);
         if (document.getElementById('reimburseTotal')) {
-            document.getElementById('reimburseTotal').textContent = '₹' + reimb.toFixed(2);
+            document.getElementById('reimburseTotal').textContent = '₹' + calcReimbursements().toFixed(2);
         }
     }
 
-    [baseEl, deductEl].forEach(function(el) {
+    [baseEl, deductEl, reimburseEl].forEach(function(el) {
         if (el) el.addEventListener('input', recalcTotal);
     });
+    // Adjust by the ticked expense only, so a typed amount is kept.
+    function applyExpense(c) {
+        var change = (c.checked ? 1 : -1) * parseFloat(c.dataset.amount || 0);
+        reimburseEl.value = Math.max(0, parseFloat(reimburseEl.value || 0) + change).toFixed(2);
+    }
     reimburseChecks.forEach(function(c) {
-        c.addEventListener('change', recalcTotal);
+        c.addEventListener('change', function () { applyExpense(c); recalcTotal(); });
     });
     if (reimburseAll) {
         reimburseAll.addEventListener('change', function() {
-            reimburseChecks.forEach(function(c) { c.checked = reimburseAll.checked; });
+            reimburseChecks.forEach(function(c) {
+                if (c.checked === reimburseAll.checked) return;
+                c.checked = reimburseAll.checked;
+                applyExpense(c);
+            });
             recalcTotal();
         });
     }

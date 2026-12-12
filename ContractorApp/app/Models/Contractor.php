@@ -36,13 +36,15 @@ class Contractor extends Model
      */
     /** All sections the employee portal can expose, keyed by slug. */
     public const PORTAL_SECTIONS = [
-        'dashboard'       => ['label' => 'Dashboard',       'icon' => 'bi-speedometer2',  'description' => 'Overview and summary stats'],
-        'projects'        => ['label' => 'Projects',        'icon' => 'bi-building',       'description' => 'View assigned projects'],
-        'works'           => ['label' => 'Works',           'icon' => 'bi-list-check',     'description' => 'View and update assigned works'],
-        'attendance'      => ['label' => 'Attendance',      'icon' => 'bi-calendar-check', 'description' => 'View own attendance records'],
-        'salary_payments' => ['label' => 'Salary Payments', 'icon' => 'bi-cash-coin',      'description' => 'View own salary payment history'],
-        'visits'            => ['label' => 'Visits',            'icon' => 'bi-geo-alt',    'description' => 'Log and view site visits'],
-        'employee_expenses' => ['label' => 'Employee Expenses', 'icon' => 'bi-wallet2',    'description' => 'Submit and track out-of-pocket expenses'],
+        'dashboard' => ['label' => 'Dashboard', 'icon' => 'bi-speedometer2', 'description' => 'Overview and summary stats'],
+        'site_projects' => ['label' => 'Site Projects', 'icon' => 'bi-cone-striped', 'description' => 'View assigned site projects'],
+        'office_projects' => ['label' => 'Office Projects', 'icon' => 'bi-building-fill', 'description' => 'View assigned office projects'],
+        'works' => ['label' => 'Works', 'icon' => 'bi-list-check', 'description' => 'View and update assigned works'],
+        'work_updates' => ['label' => 'Work Updates Report', 'icon' => 'bi-clipboard2-check', 'description' => 'Report of their own works'],
+        'employee_expenses' => ['label' => 'Employee Expenses', 'icon' => 'bi-wallet2', 'description' => 'Submit and track out-of-pocket expenses'],
+        'site_workers' => ['label' => 'Site Workers', 'icon' => 'bi-hammer', 'description' => 'View the site worker list, including wages'],
+        'site_worker_attendance' => ['label' => 'Site Workers Attendance', 'icon' => 'bi-calendar2-check', 'description' => 'View site worker attendance'],
+        'attendance' => ['label' => 'Attendance', 'icon' => 'bi-calendar-check', 'description' => 'View own attendance records'],
     ];
 
     protected function casts(): array
@@ -53,10 +55,20 @@ class Contractor extends Model
         ];
     }
 
-    /** Returns the enabled portal section slugs (defaults to dashboard+projects+works). */
+    /**
+     * Enabled portal section slugs. The older "projects" setting covers both project sections.
+     *
+     * @return list<string>
+     */
     public function enabledPortalSections(): array
     {
-        return $this->employee_portal_sections ?? ['dashboard', 'projects', 'works'];
+        $saved = $this->employee_portal_sections ?? ['dashboard', 'projects', 'works'];
+
+        if (in_array('projects', $saved, true)) {
+            array_push($saved, 'office_projects', 'site_projects');
+        }
+
+        return array_values(array_intersect(array_keys(self::PORTAL_SECTIONS), [...$saved, 'dashboard']));
     }
 
     /**

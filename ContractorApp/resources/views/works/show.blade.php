@@ -35,18 +35,32 @@
 
         <x-card title="Details">
             <dl class="detail-list">
-                <dt>Status</dt><dd><x-status-badge :status="$work->status" /> @if ($work->isOverdue()) <span class="badge badge-soft-danger">Overdue</span> @endif</dd>
+                <dt>Status</dt><dd><span class="badge {{ $work->statusBadgeClass() }}">{{ $work->statusLabel() }}</span> @if ($work->isOverdue()) <span class="badge badge-soft-danger">Overdue</span> @endif</dd>
                 <dt>Priority</dt><dd><x-status-badge :status="$work->priority" /></dd>
                 <dt>Project</dt><dd><a href="{{ route('projects.show', $work->project) }}">{{ $work->project->name }}</a></dd>
                 <dt>Client</dt><dd>@if ($work->client)<a href="{{ route('clients.show', $work->client) }}">{{ $work->client->name }}</a>@else — @endif</dd>
             </dl>
         </x-card>
 
+        @if ($work->reassignments->isNotEmpty())
+            <x-card title="Assignment History">
+                <ul class="list-unstyled mb-0">
+                    @foreach ($work->reassignments as $entry)
+                        <li class="d-flex gap-2 py-1">
+                            <i class="bi bi-arrow-left-right text-muted"></i>
+                            <div>{{ $entry->description }}<div class="text-muted small">{{ $entry->created_at->format('d M Y, h:i A') }}</div></div>
+                        </li>
+                    @endforeach
+                </ul>
+            </x-card>
+        @endif
+
         @if ($work->description)
             <x-card title="Description"><p class="mb-0" style="white-space: pre-line">{{ $work->description }}</p></x-card>
         @endif
 
         {{-- Work Expenses --}}
+        @unless(auth()->user()->isEmployeePortal())
         <x-card title="Work Expenses">
             @can('update', $work)
             <form method="post" action="{{ route('works.expenses.store', $work) }}" class="mb-3">
@@ -133,8 +147,9 @@
                 </table>
             @endif
         </x-card>
+        @endunless
 
-        @if($work->project?->category !== 'office')
+        @if($work->project?->category !== 'office' && ! auth()->user()->isEmployeePortal())
         {{-- Collections --}}
         <x-card title="Collections">
             @can('update', $work)
@@ -282,7 +297,7 @@
         </x-card>
         @endif
 
-        @if($work->project?->category !== 'office')
+        @if($work->project?->category !== 'office' && ! auth()->user()->isEmployeePortal())
         <x-card title="Site Workers Log">
             @can('update', $work)
             <form method="post" action="{{ route('works.daily-workers.store', $work) }}" class="mb-3">
@@ -364,10 +379,12 @@
 <script>
 (function () {
     // Expense payment method CS-dropdown
-    var expPmCs    = new CustomSelect('workExpPmWrapper');
-    var expPmInput = document.getElementById('workExpPmInput');
-    var expPmOrig  = expPmCs._select.bind(expPmCs);
-    expPmCs._select = function (v, l) { expPmOrig(v, l); if (expPmInput) expPmInput.value = v; };
+    if (document.getElementById('workExpPmWrapper')) {
+        var expPmCs    = new CustomSelect('workExpPmWrapper');
+        var expPmInput = document.getElementById('workExpPmInput');
+        var expPmOrig  = expPmCs._select.bind(expPmCs);
+        expPmCs._select = function (v, l) { expPmOrig(v, l); if (expPmInput) expPmInput.value = v; };
+    }
 
     // Collections payment method CS-dropdown (site projects only)
     if (document.getElementById('workColPmWrapper')) {

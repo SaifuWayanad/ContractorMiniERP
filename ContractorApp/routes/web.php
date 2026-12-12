@@ -71,7 +71,7 @@ Route::middleware(['auth', 'active'])->group(function (): void {
     /*
     | Contractor portal. Every query here is scoped to the signed-in user's contractor.
     */
-    Route::middleware('contractor')->group(function (): void {
+    Route::middleware(['contractor', 'portal'])->group(function (): void {
         Route::get('dashboard', [DashboardController::class, 'index'])->middleware('can:dashboard.view')->name('dashboard');
         Route::get('dashboard/project-trend', [DashboardController::class, 'trend'])->middleware('can:dashboard.view')->name('dashboard.trend');
 
@@ -108,6 +108,7 @@ Route::middleware(['auth', 'active'])->group(function (): void {
 
         Route::resource('works', WorkController::class);
         Route::patch('works/{work}/status', WorkStatusController::class)->name('works.status');
+        Route::delete('work-status-options/{workStatusOption}', [\App\Http\Controllers\WorkStatusOptionController::class, 'destroy'])->name('work-status-options.destroy');
 
         Route::post('products/quick', [ProductController::class, 'quickStore'])->name('products.quick-store');
         Route::resource('products', ProductController::class)->except('show');
@@ -204,7 +205,7 @@ Route::middleware(['auth', 'active'])->group(function (): void {
     /*
     | Reports: accessible by both contractor users and admin users.
     */
-    Route::middleware('admin_or_contractor')->group(function (): void {
+    Route::middleware(['admin_or_contractor', 'portal'])->group(function (): void {
         Route::get('reports/outstanding', [ReportController::class, 'outstanding'])->name('reports.outstanding');
         Route::get('reports/customer-outstanding', [ReportController::class, 'customerOutstanding'])->name('reports.customer-outstanding');
         Route::get('reports/collections', [ReportController::class, 'collections'])->name('reports.collections');

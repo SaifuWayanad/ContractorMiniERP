@@ -79,8 +79,33 @@ class User extends Authenticatable
         return $this->role?->permissions->pluck('name')->all() ?? [];
     }
 
+    /** View permissions that the contractor's portal settings decide for employees. */
+    private const PORTAL_PERMISSIONS = [
+        'projects.view' => ['office_projects', 'site_projects'],
+        'office_projects.view' => ['office_projects'],
+        'site_projects.view' => ['site_projects'],
+        'works.view' => ['works'],
+        'works.edit' => ['works'],
+        'projects.edit' => ['office_projects', 'site_projects'],
+        'office_projects.edit' => ['office_projects'],
+        'site_projects.edit' => ['site_projects'],
+        'reports.work_updates' => ['work_updates'],
+        'expenses.view' => ['employee_expenses'],
+        'site_workers.view' => ['site_workers', 'site_worker_attendance'],
+        'attendance.view' => ['attendance'],
+    ];
+
+    public function portalAllows(string ...$sections): bool
+    {
+        return array_intersect($sections, $this->contractor?->enabledPortalSections() ?? []) !== [];
+    }
+
     public function hasPermission(string $permission): bool
     {
+        if (isset(self::PORTAL_PERMISSIONS[$permission]) && $this->isEmployeePortal()) {
+            return $this->portalAllows(...self::PORTAL_PERMISSIONS[$permission]);
+        }
+
         return $this->isAdmin() || in_array($permission, $this->permissionNames(), true);
     }
 

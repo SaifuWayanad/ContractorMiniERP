@@ -97,8 +97,8 @@ class ProjectController extends Controller
             ->when($filters['from'], fn (Builder $query, string $from) => $query->whereDate('start_date', '>=', $from))
             ->when($filters['to'], fn (Builder $query, string $to) => $query->whereDate('start_date', '<=', $to))
             ->when($request->user()->isEmployeePortal(), function (Builder $query) use ($request): void {
-                $employee = $request->user()->linkedEmployee();
-                $query->whereHas('employees', fn (Builder $q) => $q->where('employees.id', $employee->id));
+                $enabled = array_filter(['office', 'site'], fn (string $type): bool => $request->user()->portalAllows("{$type}_projects"));
+                $query->where(fn (Builder $q) => $q->whereIn('category', $enabled)->orWhereNull('category'));
             });
 
         match ($filters['sort']) {
@@ -164,15 +164,6 @@ class ProjectController extends Controller
     public function show(Project $project): View
     {
         $this->authorizeCategory('view', $project->category, $project);
-
-        $user = auth()->user();
-        if ($user->isEmployeePortal()) {
-            $employee = $user->linkedEmployee();
-            abort_unless(
-                $employee && $project->employees()->where('employees.id', $employee->id)->exists(),
-                403
-            );
-        }
 
         [$backLabel, , $backRoute, $sidebarActive] = match ($project->category) {
             'office' => ['Office Projects', null, route('office-projects.index'), 'office-projects.index'],
@@ -501,6 +492,11 @@ class ProjectController extends Controller
 
         $data = $request->validated();
         $data['project_number'] = filled($data['project_number'] ?? null) ? $data['project_number'] : $project->project_number;
+        // Discounts are set by the owner only.
+        if ($request->user()->isEmployeePortal()) {
+            unset($data['discount']);
+        }
+
         $project->update($data);
 
         return to_route('projects.show', $project)->with('toast', "Project \"{$project->name}\" updated.");

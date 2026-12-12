@@ -6,6 +6,8 @@ use App\Enums\SalaryPaymentStatus;
 use App\Models\Concerns\BelongsToContractor;
 use App\Models\Concerns\LogsActivity;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -42,6 +44,21 @@ class SalaryPayment extends Model
     public function reimbursedExpenses(): \Illuminate\Database\Eloquent\Relations\HasMany
     {
         return $this->hasMany(Expense::class, 'reimbursed_in_salary_payment_id');
+    }
+
+    public const EXPENSE_CATEGORY = 'Salary & Wages';
+
+    /** Paid salaries, with the reimbursed amount loaded so it is not counted twice. */
+    #[Scope]
+    protected function asOfficeExpense(Builder $query): void
+    {
+        $query->where('status', SalaryPaymentStatus::Paid)->withSum('reimbursedExpenses', 'amount');
+    }
+
+    /** Salary cost excluding employee expenses, which are already listed on their own. */
+    public function officeAmount(): float
+    {
+        return max(0, (float) $this->amount - (float) $this->reimbursed_expenses_sum_amount);
     }
 
     /** Human-readable period label, e.g. "Nov 2026" or "5 Nov – 4 Dec 2026" */

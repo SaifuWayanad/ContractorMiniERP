@@ -25,7 +25,7 @@
                                 @endforelse
                             </div>
                             <div class="cs-footer">
-                                <button type="button" class="cs-add-btn" id="clientAddBtn">
+                                <button type="button" @class(['cs-add-btn', 'd-none' => auth()->user()->isEmployeePortal()]) id="clientAddBtn">
                                     <i class="bi bi-plus-circle"></i> Add new customer
                                 </button>
                             </div>
@@ -53,7 +53,7 @@
                                 @endforelse
                             </div>
                             <div class="cs-footer">
-                                <button type="button" class="cs-add-btn" id="wtAddBtn">
+                                <button type="button" @class(['cs-add-btn', 'd-none' => auth()->user()->isEmployeePortal()]) id="wtAddBtn">
                                     <i class="bi bi-plus-circle"></i> Add new type
                                 </button>
                             </div>
@@ -122,7 +122,7 @@
                                 @endforelse
                             </div>
                             <div class="cs-footer">
-                                <button type="button" class="cs-add-btn" id="clientAddBtn">
+                                <button type="button" @class(['cs-add-btn', 'd-none' => auth()->user()->isEmployeePortal()]) id="clientAddBtn">
                                     <i class="bi bi-plus-circle"></i> Add new customer
                                 </button>
                             </div>
@@ -150,7 +150,7 @@
                                 @endforelse
                             </div>
                             <div class="cs-footer">
-                                <button type="button" class="cs-add-btn" id="wtAddBtn">
+                                <button type="button" @class(['cs-add-btn', 'd-none' => auth()->user()->isEmployeePortal()]) id="wtAddBtn">
                                     <i class="bi bi-plus-circle"></i> Add new type
                                 </button>
                             </div>

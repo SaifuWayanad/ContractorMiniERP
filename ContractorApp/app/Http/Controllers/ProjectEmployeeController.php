@@ -6,6 +6,7 @@ use App\Models\Employee;
 use App\Models\Project;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 class ProjectEmployeeController extends Controller
 {
@@ -15,7 +16,7 @@ class ProjectEmployeeController extends Controller
 
         $validated = $request->validate([
             'employee_ids'   => ['nullable', 'array'],
-            'employee_ids.*' => ['integer', 'exists:employees,id'],
+            'employee_ids.*' => ['integer', Rule::exists('employees', 'id')->where('contractor_id', $project->contractor_id)],
         ]);
 
         $project->employees()->sync($validated['employee_ids'] ?? []);

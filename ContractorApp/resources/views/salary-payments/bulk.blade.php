@@ -47,7 +47,7 @@
                     <label class="form-label small fw-semibold mb-1">Payment Method</label>
                     <div class="cs-wrapper cs-sm" id="bulkPmWrapper">
                         <div class="cs-trigger">
-                            <span class="cs-value cs-placeholder">Select or add…</span>
+                            <span class="cs-value">Bank Transfer</span>
                             <i class="bi bi-chevron-down cs-arrow"></i>
                         </div>
                         <div class="cs-panel">
@@ -63,7 +63,7 @@
                                 </button>
                             </div>
                         </div>
-                        <input type="hidden" name="payment_method" id="bulkPmInput" value="">
+                        <input type="hidden" name="payment_method" id="bulkPmInput" value="Bank Transfer">
                     </div>
                 </div>
 
@@ -99,24 +99,37 @@
         @php
             $d           = $employeeData[$emp->id];
             $existingPay = $existing[$emp->id] ?? null;
+            $isPaid      = $existingPay?->status === \App\Enums\SalaryPaymentStatus::Paid;
+            if ($isPaid) {
+                // Already paid: show what was paid; newer expenses are not part of it.
+                $d['suggestedAmount'] = (float) $existingPay->amount - (float) $existingPay->reimbursements;
+                $d['expensesTotal']   = 0;
+                $d['pendingExpenses'] = collect();
+            }
             $defaultAmt  = $existingPay ? (float)$existingPay->amount : ($d['suggestedAmount'] ?? (float)$emp->salary_amount ?? 0);
-            $autoCheck   = $existingPay !== null || $defaultAmt > 0;
+            $autoCheck   = $dueTodayIds === null
+                ? $existingPay !== null || $defaultAmt > 0
+                : in_array($emp->id, $dueTodayIds, true);
             $ps          = \Carbon\Carbon::parse($d['periodStart']);
             $pe          = \Carbon\Carbon::parse($d['periodEnd']);
         @endphp
         <div class="accordion-item">
-            <h2 class="accordion-header" id="hdr-{{ $emp->id }}">
+            <h2 class="accordion-header d-flex align-items-center" id="hdr-{{ $emp->id }}">
                 <button class="accordion-button collapsed py-2" type="button"
                         data-bs-toggle="collapse" data-bs-target="#row-{{ $emp->id }}"
                         aria-expanded="false" aria-controls="row-{{ $emp->id }}">
                     <div class="d-flex align-items-center w-100 me-2 gap-3">
                         {{-- Checkbox --}}
+                        @if($isPaid)
+                        <i class="bi bi-check-circle-fill text-success flex-shrink-0"></i>
+                        @else
                         <input type="checkbox"
                                name="rows[{{ $emp->id }}][include]"
                                value="1"
                                class="form-check-input row-check flex-shrink-0"
                                @checked($autoCheck)
                                onclick="event.stopPropagation()" />
+                        @endif
 
                         {{-- Name + designation --}}
                         <div class="flex-grow-1 min-w-0">
@@ -147,17 +160,27 @@
                             @if($d['expensesTotal'] > 0)
                             <div class="text-muted" style="font-size:.72rem">incl. ₹{{ number_format($d['expensesTotal'], 2) }} exp.</div>
                             @endif
-                            @if($existingPay)
-                            <div class="text-success" style="font-size:.72rem"><i class="bi bi-check-circle me-1"></i>Saved</div>
+                            @if($isPaid)
+                            <span class="badge badge-soft-success">Payment Completed</span>
+                            @elseif($existingPay)
+                            <span class="badge badge-soft-warning">Payment Pending</span>
                             @endif
                         </div>
                     </div>
                 </button>
+                @if($isPaid)
+                    @can('delete', $existingPay)
+                        <button type="submit" form="revoke-{{ $existingPay->id }}" class="btn btn-outline-danger btn-sm mx-2 flex-shrink-0">
+                            <i class="bi bi-arrow-counterclockwise me-1"></i>Revoke
+                        </button>
+                    @endcan
+                @endif
             </h2>
 
             <div id="row-{{ $emp->id }}" class="accordion-collapse collapse"
                  aria-labelledby="hdr-{{ $emp->id }}" data-bs-parent="">
                 <div class="accordion-body pt-2 pb-3">
+                    <fieldset @disabled($isPaid)>
                     <div class="row g-3">
 
                         {{-- Left: Attendance + Expenses --}}
@@ -263,8 +286,10 @@
                                             <input type="number" step="0.01" min="0"
                                                    class="form-control form-control-sm reimb-amt"
                                                    id="reimb-{{ $emp->id }}"
-                                                   value="{{ $d['expensesTotal'] }}"
-                                                   placeholder="0.00" readonly />
+                                                   name="rows[{{ $emp->id }}][reimbursements]"
+                                                   data-emp="{{ $emp->id }}"
+                                                   value="{{ (float) $existingPay?->reimbursements + $d['expensesTotal'] }}"
+                                                   placeholder="0.00" />
                                         </div>
                                         <div class="col-12">
                                             <label class="form-label form-label-sm fw-semibold mb-1">Total Amount (₹) <span class="text-danger">*</span></label>
@@ -289,6 +314,7 @@
                             </div>
                         </div>
                     </div>{{-- /row --}}
+                    </fieldset>
                 </div>{{-- /accordion-body --}}
             </div>{{-- /collapse --}}
         </div>{{-- /accordion-item --}}
@@ -297,9 +323,21 @@
 
     <div class="d-flex justify-content-between align-items-center">
         <a href="{{ route('salary-payments.index') }}" class="btn btn-outline-secondary btn-sm">Cancel</a>
-        <button type="submit" class="btn btn-primary"><i class="bi bi-check-lg me-1"></i>Save Payments</button>
+        <button type="submit" class="btn btn-primary d-none" id="bulkSaveBtn"><i class="bi bi-check-lg me-1"></i>Save Payments</button>
     </div>
 </form>
+
+{{-- Outside the payroll form, because forms cannot be nested. --}}
+@foreach($existing as $payment)
+    @can('delete', $payment)
+        <form method="post" id="revoke-{{ $payment->id }}" action="{{ route('salary-payments.destroy', $payment) }}"
+              data-confirm="This removes the salary payment so it can be processed again. Reimbursed expenses go back to pending."
+              data-confirm-title="Revoke payment?" data-confirm-button="Revoke" data-confirm-variant="danger">
+            @csrf
+            @method('DELETE')
+        </form>
+    @endcan
+@endforeach
 @endif
 
 {{-- Add Payment Method modal --}}
@@ -328,6 +366,17 @@
 (function () {
     var csrfToken = document.querySelector('meta[name="csrf-token"]').content;
 
+    // Save is only offered while an unpaid employee is selected.
+    var saveBtn = document.getElementById('bulkSaveBtn');
+    function toggleSave() {
+        saveBtn?.classList.toggle('d-none', !document.querySelector('.row-check:checked'));
+    }
+    document.querySelectorAll('.row-check').forEach(function (cb) { cb.addEventListener('change', toggleSave); });
+    ['checkAll', 'uncheckAll'].forEach(function (id) {
+        document.getElementById(id)?.addEventListener('click', function () { setTimeout(toggleSave); });
+    });
+    toggleSave();
+
     // ── Select / deselect all ──
     document.getElementById('checkAll')?.addEventListener('click', function () {
         document.querySelectorAll('.row-check').forEach(function (cb) { cb.checked = true; });
@@ -340,6 +389,10 @@
     document.querySelectorAll('.exp-check').forEach(function (cb) {
         cb.addEventListener('change', function () {
             var empId = cb.dataset.emp;
+            var reimbEl = document.getElementById('reimb-' + empId);
+            // Adjust by this expense only, so a typed amount is kept.
+            var change = (cb.checked ? 1 : -1) * parseFloat(cb.dataset.amount || 0);
+            reimbEl.value = Math.max(0, parseFloat(reimbEl.value || 0) + change).toFixed(2);
             recalcEmployee(empId);
         });
     });
@@ -354,10 +407,9 @@
         var summaryEl = document.getElementById('summary-' + empId);
         var baseEl   = document.querySelector('.base-amt[data-emp="' + empId + '"]');
 
-        if (reimbEl) reimbEl.value = expTotal.toFixed(2);
 
         var base = parseFloat(baseEl?.value || 0);
-        var net  = base + expTotal;
+        var net  = base + parseFloat(reimbEl?.value || 0);
         if (totalEl)   totalEl.value = net.toFixed(2);
         if (summaryEl) summaryEl.textContent = '₹' + net.toLocaleString('en-IN', {minimumFractionDigits:2, maximumFractionDigits:2});
 
@@ -365,8 +417,8 @@
         if (expTotalEl) expTotalEl.textContent = '₹' + expTotal.toFixed(2);
     }
 
-    // ── Base salary change → update total ──
-    document.querySelectorAll('.base-amt').forEach(function (input) {
+    // ── Base salary or reimbursement change → update total ──
+    document.querySelectorAll('.base-amt, .reimb-amt').forEach(function (input) {
         input.addEventListener('input', function () {
             recalcEmployee(input.dataset.emp);
         });

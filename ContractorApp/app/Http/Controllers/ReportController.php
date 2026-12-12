@@ -9,6 +9,7 @@ use App\Models\Client;
 use App\Models\Employee;
 use App\Models\Expense;
 use App\Models\Project;
+use App\Models\SalaryPayment;
 use App\Models\ProjectPayment;
 use App\Models\Purchase;
 use App\Models\SiteWorker;
@@ -224,6 +225,7 @@ class ReportController extends Controller
         $period         = $request->string('period')->trim()->value() ?: 'all_time';
         $projectId      = $request->integer('project_id') ?: null;
         $categoryFilter = $request->string('category')->trim()->value() ?: null;
+        $section        = in_array($request->string('section')->value(), ['office', 'projects'], true) ? $request->string('section')->value() : null;
 
         [$dateFrom, $dateTo] = match ($period) {
             'today'      => [today()->toDateString(), today()->toDateString()],
@@ -242,6 +244,8 @@ class ReportController extends Controller
         // Expense records
         $expenseRecords = Expense::query()
             ->with(['project:id,name,project_number'])
+            ->withoutPayrollSummaries()
+            ->section($section)
             ->when($projectId, fn ($q) => $q->where('project_id', $projectId))
             ->when($categoryFilter, fn ($q) => $q->where('category', $categoryFilter))
             ->when($dateFrom, fn ($q) => $q->whereDate('expense_date', '>=', $dateFrom))
@@ -260,7 +264,7 @@ class ReportController extends Controller
 
         // Work payment records (one row per payment entry, only when no category filter or filter = "Labour")
         $workRows = collect();
-        if (! $categoryFilter || strtolower($categoryFilter) === 'work') {
+        if ($section !== 'office' && (! $categoryFilter || strtolower($categoryFilter) === 'work')) {
             $workRows = WorkPayment::query()
                 ->with(['work:id,title,project_id,created_at', 'work.project:id,name,project_number'])
                 ->whereHas('work')   // enforces contractor scope via Work's global scope
@@ -279,7 +283,28 @@ class ReportController extends Controller
                 ]);
         }
 
-        $rows = $expenseRows->concat($workRows)
+        $canSeeSalaries = $request->user()->can('viewAny', SalaryPayment::class);
+        $salaryRows = collect();
+        if ($canSeeSalaries && $section !== 'projects' && ! $projectId && (! $categoryFilter || $categoryFilter === SalaryPayment::EXPENSE_CATEGORY)) {
+            $salaryRows = SalaryPayment::query()
+                ->asOfficeExpense()
+                ->with('employee:id,name')
+                ->when($dateFrom, fn ($q) => $q->whereDate('payment_date', '>=', $dateFrom))
+                ->when($dateTo, fn ($q) => $q->whereDate('payment_date', '<=', $dateTo))
+                ->get()
+                ->map(fn ($s) => [
+                    'date'           => $s->payment_date,
+                    'project'        => null,
+                    'category'       => SalaryPayment::EXPENSE_CATEGORY,
+                    'heading'        => "Salary — {$s->employee?->name} ({$s->periodLabel()})",
+                    'payment_method' => $s->payment_method,
+                    'amount'         => $s->officeAmount(),
+                    'is_work'        => false,
+                ])
+                ->where('amount', '>', 0);
+        }
+
+        $rows = $expenseRows->concat($salaryRows)->concat($workRows)
             ->sortByDesc('date')
             ->values();
 
@@ -288,13 +313,15 @@ class ReportController extends Controller
             ->distinct()
             ->orderBy('category')
             ->pluck('category')
-            ->concat(['Work'])
+            ->concat($canSeeSalaries ? ['Work', SalaryPayment::EXPENSE_CATEGORY] : ['Work'])
             ->unique()->sort()->values();
 
         return view('reports.expenses', [
             'rows'           => $rows,
             'grandTotal'     => $rows->sum('amount'),
-            'officeTotal'    => $expenseRows->filter(fn ($r) => $r['project'] === null)->sum('amount'),
+            'officeTotal'    => $rows->whereNull('project')->sum('amount'),
+            'projectTotal'   => $rows->whereNotNull('project')->sum('amount'),
+            'section'        => $section,
             'period'         => $period,
             'dateFrom'       => $dateFrom,
             'dateTo'         => $dateTo,
@@ -572,17 +599,35 @@ class ReportController extends Controller
             'employee_id' => $request->integer('employee_id') ?: null,
             'project_id'  => $request->integer('project_id') ?: null,
             'status'      => $request->string('status')->trim()->value() ?: null,
-            'date_from'   => $request->string('date_from')->trim()->value() ?: null,
-            'date_to'     => $request->string('date_to')->trim()->value() ?: null,
+            'project_type' => in_array($request->string('project_type')->value(), ['site', 'office'], true) ? $request->string('project_type')->value() : null,
+            'period'      => in_array($request->string('period')->value(), ['this_month', 'last_month', 'last_60_days', 'last_180_days', 'custom'], true)
+                ? $request->string('period')->value()
+                : 'all',
         ];
+
+        $date = function (string $key) use ($request): ?string {
+            $value = $request->string($key)->value();
+
+            return \Carbon\Carbon::hasFormat($value, 'Y-m-d') ? $value : null;
+        };
+
+        [$filters['date_from'], $filters['date_to']] = match ($filters['period']) {
+            'this_month'    => [now()->startOfMonth()->toDateString(), now()->endOfMonth()->toDateString()],
+            'last_month'    => [now()->subMonthNoOverflow()->startOfMonth()->toDateString(), now()->subMonthNoOverflow()->endOfMonth()->toDateString()],
+            'last_60_days'  => [today()->subDays(59)->toDateString(), today()->toDateString()],
+            'last_180_days' => [today()->subDays(179)->toDateString(), today()->toDateString()],
+            'custom'        => [$date('date_from'), $date('date_to')],
+            'all'           => [null, null],
+        };
 
         $works = Work::query()
             ->with(['project:id,name,category,location,type_of_work', 'client:id,name', 'assignee:id,name', 'employees:id,name'])
             ->when($filters['search'] !== '', fn ($q) => $q->search($filters['search']))
             ->when($filters['project_id'], fn ($q, $pid) => $q->where('project_id', $pid))
             ->when($filters['status'], fn ($q, $s) => $q->where('status', $s))
-            ->when($filters['date_from'], fn ($q) => $q->whereDate('start_date', '>=', $filters['date_from']))
-            ->when($filters['date_to'], fn ($q) => $q->whereDate('start_date', '<=', $filters['date_to']))
+            ->when($filters['date_from'], fn ($q, $from) => $q->whereDate('start_date', '>=', $from))
+            ->when($filters['date_to'], fn ($q, $to) => $q->whereDate('start_date', '<=', $to))
+            ->when($filters['project_type'], fn ($q, $type) => $q->whereHas('project', fn ($p) => $p->where('category', $type)))
             ->when($filters['employee_id'], function ($q, $eid) {
                 $q->where(fn ($inner) =>
                     $inner->where('assigned_to', $eid)
@@ -594,7 +639,9 @@ class ReportController extends Controller
             ->get();
 
         $allEmployees = Employee::orderBy('name')->pluck('name', 'id');
-        $allProjects  = Project::orderBy('name')->pluck('name', 'id');
+        $allProjects  = Project::query()
+            ->when($filters['project_type'], fn ($q, $type) => $q->where('category', $type))
+            ->orderBy('name')->pluck('name', 'id');
 
         return view('reports.work-updates', [
             'works'        => $works,

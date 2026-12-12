@@ -54,6 +54,7 @@ class ActivityLog extends Model
             'deleted' => 'bi-trash',
             'completed' => 'bi-check-circle',
             'status_changed' => 'bi-flag',
+            'reassigned' => 'bi-arrow-left-right',
             'login' => 'bi-box-arrow-in-right',
             'logout' => 'bi-box-arrow-right',
             default => 'bi-dot',

@@ -5,20 +5,22 @@
 
     // Build employee portal sidebar from contractor's configured sections
     if ($isEmployeePortal) {
-        $enabledSections = $user->contractor?->enabledPortalSections() ?? ['dashboard', 'projects', 'works'];
+        // Listed in menu order.
         $allPortalItems = [
-            'dashboard'       => ['MAIN',      'Dashboard',       'bi-speedometer2',  'dashboard',          'dashboard',                                                    'dashboard.view'],
-            'projects'        => ['WORK',       'Projects',        'bi-building',      'projects.index',     'projects.index|projects.create|projects.show|projects.edit',   'projects.view'],
-            'works'           => ['WORK',       'Works',           'bi-list-check',    'works.index',        'works.*',                                                      'works.view'],
-            'attendance'      => ['EMPLOYEES',  'Attendance',      'bi-calendar-check','attendance.calendar-view', 'attendance.*',                                            'attendance.view'],
-            'salary_payments' => ['EMPLOYEES',  'Salary Payments', 'bi-cash-coin',     'salary-payments.index','salary-payments.*',                                          'salary_payments.view'],
-            'visits'            => ['VISITS',     'Visits',            'bi-geo-alt',   'visits.index',             'visits.*',                 'visits.view'],
-            'employee_expenses' => ['EMPLOYEES', 'My Expenses',       'bi-wallet2',   'employee-expenses.index',  'employee-expenses.*',       'expenses.view'],
+            'dashboard'              => ['MAIN',         'Dashboard',               'bi-speedometer2',    'dashboard',                     'dashboard',                 'dashboard.view'],
+            'office_projects'        => ['WORK',         'Office Projects',         'bi-building-fill',   'office-projects.index',         'office-projects.*',         'office_projects.view'],
+            'site_projects'          => ['WORK',         'Site Projects',           'bi-cone-striped',    'site-projects.index',           'site-projects.*',           'site_projects.view'],
+            'works'                  => ['WORK',         'Works',                   'bi-list-check',      'works.index',                   'works.*',                   'works.view'],
+            'attendance'             => ['EMPLOYEES',    'Attendance',              'bi-calendar-check',  'attendance.calendar-view',      'attendance.*',              'attendance.view'],
+            'employee_expenses'      => ['EMPLOYEES',    'My Expenses',             'bi-wallet2',         'employee-expenses.index',       'employee-expenses.*',       'expenses.view'],
+            'site_workers'           => ['SITE WORKERS', 'Site Workers',            'bi-hammer',          'site-workers.index',            'site-workers.*',            'site_workers.view'],
+            'site_worker_attendance' => ['SITE WORKERS', 'Site Workers Attendance', 'bi-calendar2-check', 'site-worker-attendances.index', 'site-worker-attendances.*', 'site_workers.view'],
+            'work_updates'           => ['REPORTS',      'Work Updates',            'bi-clipboard2-check','reports.work-updates',          'reports.work-updates',      'reports.work_updates'],
         ];
+        $enabledSections = $user->contractor?->enabledPortalSections() ?? ['dashboard'];
         $employeePortalSections = [];
-        foreach ($enabledSections as $slug) {
-            if (isset($allPortalItems[$slug])) {
-                [$group, $label, $icon, $route, $pattern, $perm] = $allPortalItems[$slug];
+        foreach ($allPortalItems as $slug => [$group, $label, $icon, $route, $pattern, $perm]) {
+            if (in_array($slug, $enabledSections, true)) {
                 $employeePortalSections[$group][] = [$label, $icon, $route, $pattern, $perm];
             }
         }

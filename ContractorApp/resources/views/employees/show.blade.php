@@ -196,7 +196,7 @@
                     <tr>
                         <td><a href="{{ route('works.show', $work) }}" class="row-title">{{ $work->title }}</a></td>
                         <td class="d-none d-sm-table-cell text-muted small">{{ $work->project?->name ?? '—' }}</td>
-                        <td><span class="badge {{ $work->status->badgeClass() }}">{{ $work->status->label() }}</span></td>
+                        <td><span class="badge {{ $work->statusBadgeClass() }}">{{ $work->statusLabel() }}</span></td>
                     </tr>
                     @endforeach
                 </tbody>

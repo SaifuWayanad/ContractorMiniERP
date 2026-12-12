@@ -1,6 +1,6 @@
 @php
     $user = auth()->user();
-    $quickActions = $user->isContractorUser()
+    $quickActions = $user->isContractorUser() && ! $user->isEmployeePortal()
         ? array_filter([
             $user->can('create', App\Models\Client::class) ? ['Customer', 'bi-person-plus', route('clients.create')] : null,
             $user->can('create', App\Models\Project::class) ? ['Project', 'bi-building-add', route('projects.create')] : null,

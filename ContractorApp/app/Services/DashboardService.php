@@ -12,6 +12,7 @@ use App\Models\Project;
 use App\Models\ProjectLocation;
 use App\Models\ProjectPayment;
 use App\Models\Purchase;
+use App\Models\SalaryPayment;
 use App\Models\Visit;
 use App\Models\Work;
 use App\Models\WorkPayment;
@@ -52,7 +53,8 @@ class DashboardService
             ->first();
 
         $purchaseValue  = (float) Purchase::forContractor($contractorId)->sum('line_total');
-        $expenses       = (float) Expense::forContractor($contractorId)->sum('amount');
+        $expenses       = (float) Expense::forContractor($contractorId)->withoutPayrollSummaries()->sum('amount')
+            + SalaryPayment::forContractor($contractorId)->asOfficeExpense()->get()->sum(fn (SalaryPayment $salary) => $salary->officeAmount());
         $workExpenses   = (float) WorkPayment::whereHas('work', fn ($q) => $q->where('contractor_id', $contractorId))->sum('amount');
         $collections    = (float) ProjectPayment::forContractor($contractorId)->sum('amount_received');
         $totalBudget    = (float) Project::forContractor($contractorId)->sum('budget');
@@ -239,33 +241,28 @@ class DashboardService
     }
 
     /**
-     * Financial KPI summary for an employee portal user, scoped to their assigned works and projects.
+     * Counts for an employee portal user: everything the contractor has, and what is assigned to them.
+     * Money figures are deliberately not part of the employee dashboard.
      *
-     * @return array{projects: int, works_count: int, purchase_value: float, expenses: float, work_expenses: float, collections: float}
+     * @return array{projects: int, works_count: int, assigned_works: int}
      */
     public function employeeSummary(Employee $employee): array
     {
-        $workIds    = $employee->works()->pluck('works.id')->all();
-        $projectIds = $employee->projects()->pluck('projects.id')->all();
-
         return [
-            'projects'       => count($projectIds),
-            'works_count'    => count($workIds),
-            'purchase_value' => (float) Purchase::whereIn('project_id', $projectIds)->sum('line_total'),
-            'expenses'       => (float) Expense::whereIn('work_id', $workIds)->sum('amount'),
-            'work_expenses'  => (float) WorkPayment::whereIn('work_id', $workIds)->sum('amount'),
-            'collections'    => (float) ProjectPayment::whereIn('work_id', $workIds)->sum('amount_received'),
+            'projects'          => Project::forContractor($employee->contractor_id)->count(),
+            'works_count'       => Work::forContractor($employee->contractor_id)->count(),
+            'assigned_works'    => $employee->works()->count(),
         ];
     }
 
     /**
-     * Recent projects assigned to the employee (without budget).
+     * Recent projects for the employee dashboard (without budget).
      *
      * @return Collection<int, Project>
      */
     public function employeeRecentProjects(Employee $employee, int $limit = 5): Collection
     {
-        return $employee->projects()
+        return Project::forContractor($employee->contractor_id)
             ->with('client:id,name')
             ->latest('projects.created_at')
             ->limit($limit)
@@ -273,13 +270,13 @@ class DashboardService
     }
 
     /**
-     * Works assigned to the employee, most recent first.
+     * Works for the employee dashboard, most recent first.
      *
      * @return Collection<int, Work>
      */
     public function employeeWorks(Employee $employee, int $limit = 8): Collection
     {
-        return $employee->works()
+        return Work::forContractor($employee->contractor_id)
             ->with('project:id,name')
             ->latest('works.created_at')
             ->limit($limit)

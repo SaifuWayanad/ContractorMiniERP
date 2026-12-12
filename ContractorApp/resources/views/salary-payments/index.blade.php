@@ -76,7 +76,7 @@
                 <input type="hidden" name="month" id="spMonthInput" value="{{ $filters['month'] ?? '' }}">
             </div>
         </div>
-        @if(! $isEmployeePortal && ($filters['search'] || $filters['employee_id'] || $filters['month']))
+        @if(! $isEmployeePortal && ($filters['search'] || $filters['employee_id'] || $filters['month'] !== now()->format('Y-m')))
             <div class="col-auto">
                 <a href="{{ route('salary-payments.index') }}" class="btn btn-outline-secondary btn-sm">Clear</a>
             </div>
@@ -86,7 +86,7 @@
 
 @if($payments->isEmpty())
     <div class="card">
-        <x-empty-state icon="bi-cash-stack" title="No salary payments yet" message="Record salary payments to track employee compensation." />
+        <x-empty-state icon="bi-cash-stack" title="No salary payments found" message="No payments match the selected month and filters." />
     </div>
 @else
     <x-table-card :paginator="$payments">
@@ -122,7 +122,7 @@
                                 @endcan
                                 @can('delete', $sp)
                                     <li><hr class="dropdown-divider" /></li>
-                                    <li><x-delete-button :action="route('salary-payments.destroy', $sp)" class="dropdown-item text-danger" title="Delete payment?" confirm="Delete this salary payment record?" /></li>
+                                    <li><x-delete-button :action="route('salary-payments.destroy', $sp)" class="dropdown-item text-danger" label="Revoke payment" icon="bi-arrow-counterclockwise" loading-text="Revoking…" title="Revoke payment?" confirm="This removes the salary payment so it can be processed again. Reimbursed expenses go back to pending." button="Revoke" /></li>
                                 @endcan
                             </ul>
                         </div>
@@ -150,7 +150,6 @@
     var monInp  = document.getElementById('spMonthInput');
     var origMon = monCs._select.bind(monCs);
     monCs._select = function (v, l) { origMon(v, l); monInp.value = v; form.submit(); };
-    if (monInp.value) { monCs.orig(monInp.value, {{ json_encode($selectedMonthLabel) }}); }
 })();
 </script>
 @endpush
