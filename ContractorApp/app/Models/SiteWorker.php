@@ -55,15 +55,12 @@ class SiteWorker extends Model
             ->whereBetween('date', [$from, $to])
             ->get();
 
-        $full   = $rows->where('status', 'full')->count();
-        $half   = $rows->where('status', 'half')->count();
-        $absent = $rows->where('status', 'absent')->count();
-        $payableDays = $full + ($half * 0.5);
+        $payableDays = $rows->sum(fn ($r) => $r->effectiveUnits());
 
         return [
-            'full'          => $full,
-            'half'          => $half,
-            'absent'        => $absent,
+            'full'          => $rows->filter(fn ($r) => $r->effectiveUnits() >= 1)->count(),
+            'half'          => $rows->filter(fn ($r) => $r->effectiveUnits() > 0 && $r->effectiveUnits() < 1)->count(),
+            'absent'        => $rows->filter(fn ($r) => $r->effectiveUnits() == 0)->count(),
             'payable_days'  => $payableDays,
             'total_amount'  => round($payableDays * (float) $this->daily_rate, 2),
         ];

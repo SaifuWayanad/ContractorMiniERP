@@ -32,7 +32,7 @@ class UserRequest extends FormRequest
 
         return [
             'name' => ['required', 'string', 'max:100'],
-            'username' => ['required', 'string', 'max:50', 'regex:/^[a-z0-9._-]+$/', Rule::unique('users', 'username')->ignore($user?->id)],
+            'username' => ['required', 'string', 'max:50', Rule::unique('users', 'username')->ignore($user?->id)],
             'email' => ['nullable', 'email', 'max:150', Rule::unique('users', 'email')->ignore($user?->id)],
             'phone' => ['nullable', 'string', 'regex:'.ClientRequest::PHONE_PATTERN],
             'role_id' => ['required', 'integer', Rule::exists('roles', 'id')],
@@ -88,7 +88,6 @@ class UserRequest extends FormRequest
         return [
             'phone.regex' => 'Enter a valid phone number.',
             'role_id.required' => 'Select a role.',
-            'username.regex' => 'Use only lowercase letters, numbers, dots, underscores or hyphens.',
             'username.unique' => 'This username is already taken.',
         ];
     }

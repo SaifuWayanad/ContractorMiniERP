@@ -3,7 +3,13 @@
 @section('title', 'Attendance Report')
 
 @section('content')
-<x-page-header title="Attendance Report" subtitle="Attendance summary by employee and month." />
+<x-page-header title="Attendance Report" subtitle="Attendance summary by employee and month.">
+    <x-slot:actions>
+        <button type="button" class="btn btn-outline-secondary btn-sm d-print-none" id="printAttendanceBtn">
+            <i class="bi bi-printer me-1"></i>Print / PDF
+        </button>
+    </x-slot:actions>
+</x-page-header>
 
 <form method="get" action="{{ route('reports.employees') }}" class="mb-4" data-auto-filter>
     <div class="row g-2 align-items-end">
@@ -43,6 +49,24 @@
         </div>
     </div>
 </form>
+
+@php
+    $printMonth = $filters['month']
+        ? \Carbon\Carbon::createFromFormat('Y-m', $filters['month'])->format('F Y')
+        : 'All Months';
+    $printTitle = 'Attendance Report – ' . $printMonth;
+@endphp
+
+{{-- Print header --}}
+<div class="d-none d-print-block mb-3">
+    <div class="fw-bold" style="font-size:13pt">{{ auth()->user()->contractor?->company_name }}</div>
+    <div class="fw-semibold mt-1" style="font-size:11pt;text-transform:uppercase;letter-spacing:.04em">{{ $printTitle }}</div>
+    @if($filters['employee_id'])
+        <div class="mt-1" style="font-size:8pt;color:#555">Employee: <strong>{{ $allEmployees[$filters['employee_id']] ?? '' }}</strong></div>
+    @endif
+    <div class="text-muted" style="font-size:8pt">Generated: {{ now()->format('d M Y, h:i A') }}</div>
+    <hr style="margin:.5rem 0;border-color:#333">
+</div>
 
 @if($summary->isEmpty())
     <div class="card">
@@ -95,9 +119,34 @@
     </x-table-card>
 @endif
 
+@push('styles')
+<style>
+@media print {
+    @page { size: A4 portrait; margin: 12mm 10mm; }
+    body { font-size: 10pt !important; }
+    table th, table td { font-size: 9pt !important; padding: 4px 6px !important; }
+    .d-none.d-md-table-cell { display: table-cell !important; }
+    .badge { border: 1px solid #aaa !important; background: none !important; color: #000 !important; padding: 1px 4px !important; font-size: 8pt !important; }
+    a { color: #000 !important; text-decoration: none !important; }
+    thead { display: table-header-group; }
+    tfoot { display: table-footer-group; }
+}
+</style>
+@endpush
+
 @push('scripts')
 <script>
 (function () {
+    var printBtn = document.getElementById('printAttendanceBtn');
+    if (printBtn) {
+        printBtn.addEventListener('click', function () {
+            var prev = document.title;
+            document.title = {{ json_encode($printTitle) }};
+            window.print();
+            document.title = prev;
+        });
+    }
+
     var form = document.querySelector('form[data-auto-filter]');
 
     // Month CS — init with the display label, not the raw value

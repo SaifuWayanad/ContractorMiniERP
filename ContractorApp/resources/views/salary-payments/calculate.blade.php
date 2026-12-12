@@ -16,7 +16,7 @@
 </div>
 
 {{-- Step 1: Select employee + period --}}
-<form method="get" action="{{ route('salary-payments.calculate') }}" class="mb-4">
+<form method="get" action="{{ route('salary-payments.calculate') }}" class="mb-4" id="calcFilterForm">
     <div class="card">
         <div class="card-body">
             <div class="row g-3 align-items-end">
@@ -40,11 +40,11 @@
                 </div>
                 <div class="col-md-3">
                     <label class="form-label fw-semibold">Period Start <span class="text-danger">*</span></label>
-                    <input type="date" class="form-control" name="period_start" value="{{ $periodStart }}" />
+                    <input type="date" class="form-control" name="period_start" id="calcPeriodStart" value="{{ $periodStart }}" />
                 </div>
                 <div class="col-md-3">
                     <label class="form-label fw-semibold">Period End <span class="text-danger">*</span></label>
-                    <input type="date" class="form-control" name="period_end" value="{{ $periodEnd }}" />
+                    <input type="date" class="form-control" name="period_end" id="calcPeriodEnd" value="{{ $periodEnd }}" />
                 </div>
                 <div class="col-md-2">
                     <button type="submit" class="btn btn-outline-secondary w-100">Load</button>
@@ -96,10 +96,19 @@
                             <div class="text-muted small">Leave</div>
                         </div>
                     </div>
-                    <div class="text-muted small">
-                        {{ $attendanceSummary['totalDays'] }} calendar days in period.
-                        Employee salary type: <strong>{{ $employee->salary_type ?? 'N/A' }}</strong>
-                        @if($employee->salary_amount) · ₹{{ number_format($employee->salary_amount, 2) }} @endif
+                    @php
+                        $payableDaysCalc = $attendanceSummary['present'] + $attendanceSummary['halfDay'] * 0.5;
+                    @endphp
+                    <div class="text-muted small mt-2">
+                        <strong>{{ number_format($payableDaysCalc, 1) }}</strong> payable days
+                        out of {{ $attendanceSummary['totalDays'] }} calendar days.
+                        Salary type: <strong>{{ $employee->salary_type ?? 'N/A' }}</strong>
+                        @if($employee->salary_amount)
+                            · ₹{{ number_format($employee->salary_amount, 2) }}/{{ $employee->salary_type === 'daily' ? 'day' : 'month' }}
+                        @endif
+                        @if($suggestedAmount !== null && $employee->salary_type !== 'daily')
+                            → <strong class="text-dark">₹{{ number_format($suggestedAmount, 2) }}</strong> suggested
+                        @endif
                     </div>
                     @else
                         <p class="text-muted mb-0">No attendance records for this period.</p>
@@ -111,8 +120,8 @@
             @if($pendingExpenses->isNotEmpty())
             <div class="card mb-3">
                 <div class="card-header fw-semibold">
-                    <i class="bi bi-receipt me-2"></i>Approved Reimbursements
-                    <span class="badge bg-warning text-dark ms-2">{{ $pendingExpenses->count() }} pending</span>
+                    <i class="bi bi-wallet2 me-2"></i>Employee Expenses to Reimburse
+                    <span class="badge bg-warning text-dark ms-2">{{ $pendingExpenses->count() }}</span>
                 </div>
                 <div class="table-responsive">
                     <table class="table table-sm align-middle mb-0">
@@ -137,7 +146,15 @@
                                 </td>
                                 <td>
                                     <span class="fw-semibold">{{ $expense->heading }}</span>
-                                    <div class="text-muted small">{{ $expense->expense_date?->format('d M Y') }}{{ $expense->project ? ' · '.$expense->project->name : '' }}</div>
+                                    <div class="text-muted small">
+                                        {{ $expense->expense_date?->format('d M Y') }}
+                                        {{ $expense->project ? ' · '.$expense->project->name : '' }}
+                                        @if($expense->reimbursement_status?->value === 'pending')
+                                            <span class="badge badge-soft-warning ms-1">Pending</span>
+                                        @else
+                                            <span class="badge badge-soft-success ms-1">Approved</span>
+                                        @endif
+                                    </div>
                                 </td>
                                 <td class="text-end">₹{{ number_format($expense->amount, 2) }}</td>
                             </tr>
@@ -243,12 +260,69 @@
 @push('scripts')
 <script>
 (function () {
+    var joiningDays = @json($joiningDays);
+
+    function fmtDate(d) {
+        return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+    }
+
+    function suggestPeriod(cycleDay) {
+        if (!cycleDay) return null;
+        var today = new Date(); today.setHours(0,0,0,0);
+        var y = today.getFullYear(), m = today.getMonth(), d = today.getDate();
+
+        var startM, startY, endM, endY, endD;
+
+        if (cycleDay === 1) {
+            // Calendar month: last complete month
+            startM = m - 1; startY = y;
+            if (startM < 0) { startM = 11; startY--; }
+            var start = new Date(startY, startM, 1);
+            var end   = new Date(startY, startM + 1, 0); // last day of startM
+            return { start: fmtDate(start), end: fmtDate(end) };
+        }
+
+        // Any other cycle day: periods are cycleDay of M to (cycleDay-1) of M+1
+        // Find the most recently completed period
+        // Candidate: started (cycleDay) of last month, ended (cycleDay-1) of this month
+        var candidateEnd = new Date(y, m, cycleDay - 1);
+        if (candidateEnd < today) {
+            // This period has ended → use it
+            var sM = m - 1, sY = y;
+            if (sM < 0) { sM = 11; sY--; }
+            return { start: fmtDate(new Date(sY, sM, cycleDay)), end: fmtDate(candidateEnd) };
+        } else {
+            // Not ended yet → go back one more
+            var eM = m - 1, eY = y;
+            if (eM < 0) { eM = 11; eY--; }
+            var prevEnd = new Date(eY, eM, cycleDay - 1);
+            var sM = eM - 1, sY = eY;
+            if (sM < 0) { sM = 11; sY--; }
+            return { start: fmtDate(new Date(sY, sM, cycleDay)), end: fmtDate(prevEnd) };
+        }
+    }
+
     // Employee CS
     var empCs = new CustomSelect('calcEmpWrapper');
     var empIn = document.getElementById('calcEmpInput');
+    var filterForm = document.getElementById('calcFilterForm');
     if (empIn) {
         var origE = empCs._select.bind(empCs);
-        empCs._select = function(v, l) { origE(v, l); empIn.value = v; };
+        empCs._select = function(v, l) {
+            origE(v, l); empIn.value = v;
+            // Auto-fill period dates from joining day and submit
+            var cDay = joiningDays[v];
+            if (cDay) {
+                var period = suggestPeriod(cDay);
+                if (period) {
+                    var psEl = document.getElementById('calcPeriodStart');
+                    var peEl = document.getElementById('calcPeriodEnd');
+                    if (psEl && !psEl.value) psEl.value = period.start;
+                    if (peEl && !peEl.value) peEl.value = period.end;
+                }
+            }
+            if (filterForm) setTimeout(function() { filterForm.submit(); }, 50);
+        };
     }
 
     @if($employee && $periodStart && $periodEnd)

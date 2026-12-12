@@ -9,7 +9,7 @@
                 <div class="confirm-modal-icon mb-3" data-confirm-icon>
                     <i class="bi bi-trash3"></i>
                 </div>
-                <h2 class="fs-6 fw-bold mb-1" id="confirmModalTitle">Are you sure?</h2>
+                <h2 class="modal-title fs-6 fw-bold mb-1" id="confirmModalTitle">Are you sure?</h2>
                 <p class="text-muted small mb-0" data-confirm-message>This action cannot be undone.</p>
             </div>
             <div class="modal-footer border-0 justify-content-center gap-2 px-4 pb-4 pt-2">

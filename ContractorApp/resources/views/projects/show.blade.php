@@ -66,6 +66,7 @@
         </a>
     </li>
     @endcan
+    @if($project->category !== 'office')
     @can('viewAny', App\Models\Purchase::class)
     <li class="nav-item" role="presentation">
         <a class="nav-link" data-bs-toggle="tab" href="#purchases" role="tab">
@@ -80,11 +81,13 @@
         </a>
     </li>
     @endcan
+    @if($project->category !== 'site')
     <li class="nav-item" role="presentation">
         <a class="nav-link" data-bs-toggle="tab" href="#meetings" role="tab">
             Meetings @if($meetings->isNotEmpty()) <span class="badge bg-secondary ms-1">{{ $meetings->count() }}</span> @endif
         </a>
     </li>
+    @endif
     @can('update', $project)
     <li class="nav-item" role="presentation">
         <a class="nav-link" data-bs-toggle="tab" href="#tab-employees" role="tab">
@@ -106,6 +109,7 @@
         </a>
     </li>
     @endcanany
+    @endif
 </ul>
 
 <div class="tab-content card border-top-0" style="border-radius:0 0 8px 8px;">
@@ -114,6 +118,7 @@
     <div class="tab-pane fade show active p-3" id="overview" role="tabpanel">
 
         {{-- Financial KPI cards --}}
+        @if($project->category !== 'office')
         @canany(['viewAny'], [App\Models\Purchase::class, App\Models\Expense::class, App\Models\ProjectPayment::class])
         <p class="text-muted small fw-semibold text-uppercase mb-2" style="letter-spacing:.05em;">Financial Summary</p>
         @php
@@ -237,6 +242,7 @@
 
         <hr class="my-3">
         @endcanany
+        @endif
 
         {{-- Project Details --}}
         <h6 class="text-muted fw-semibold mb-3">Project Details</h6>
@@ -342,10 +348,10 @@
             <div class="table-responsive">
                 <table class="table table-hover mb-0">
                     <thead><tr>
-                        <th>Work</th>
-                        <th class="d-none d-sm-table-cell">Due</th>
-                        <th class="d-none d-md-table-cell text-end">Amount</th>
-                        <th>Priority</th>
+                        <th>Title</th>
+                        <th class="d-none d-md-table-cell">Description</th>
+                        <th class="d-none d-sm-table-cell">Dates</th>
+                        <th class="d-none d-lg-table-cell">Assigned To</th>
                         <th>Status</th>
                         <th class="text-center"></th>
                     </tr></thead>
@@ -353,12 +359,39 @@
                         @foreach ($works as $work)
                         <tr>
                             <td><a href="{{ route('works.show', $work) }}" class="row-title">{{ $work->title }}</a></td>
-                            <td class="d-none d-sm-table-cell text-nowrap">
-                                {{ $work->due_date?->format('d M Y') ?? '—' }}
-                                @if ($work->isOverdue()) <span class="badge badge-soft-danger ms-1">Overdue</span> @endif
+                            <td class="d-none d-md-table-cell text-muted" style="max-width:200px">
+                                @if($work->description)
+                                    <span class="d-inline-block text-truncate" style="max-width:190px" title="{{ $work->description }}">{{ $work->description }}</span>
+                                @else
+                                    —
+                                @endif
                             </td>
-                            <td class="d-none d-md-table-cell text-end">{{ $work->amount !== null ? '₹'.number_format((float)$work->amount, 2) : '—' }}</td>
-                            <td><x-status-badge :status="$work->priority" /></td>
+                            <td class="d-none d-sm-table-cell" style="font-size:.82rem">
+                                @if($work->start_date)
+                                    <div class="text-muted"><span class="fw-semibold text-body">Start:</span> {{ $work->start_date->format('d M Y') }}</div>
+                                @endif
+                                @if($work->due_date)
+                                    <div>
+                                        <span class="fw-semibold">Due:</span> {{ $work->due_date->format('d M Y') }}
+                                        @if($work->isOverdue()) <span class="badge badge-soft-danger ms-1">Overdue</span> @endif
+                                    </div>
+                                @endif
+                                @if($work->completed_at)
+                                    <div class="text-success"><span class="fw-semibold">Done:</span> {{ $work->completed_at->format('d M Y') }}</div>
+                                @endif
+                                @if(!$work->start_date && !$work->due_date && !$work->completed_at)
+                                    <span class="text-muted">—</span>
+                                @endif
+                            </td>
+                            <td class="d-none d-lg-table-cell text-muted">
+                                @if($work->assignee)
+                                    {{ $work->assignee->name }}
+                                @elseif($work->employees->isNotEmpty())
+                                    {{ $work->employees->pluck('name')->implode(', ') }}
+                                @else
+                                    —
+                                @endif
+                            </td>
                             <td><x-status-badge :status="$work->status" /></td>
                             <td class="text-center">
                                 @can('update', $work)
@@ -374,6 +407,7 @@
     </div>
     @endcan
 
+    @if($project->category !== 'office')
     {{-- ── PURCHASES TAB ── --}}
     @can('viewAny', App\Models\Purchase::class)
     <div class="tab-pane fade" id="purchases" role="tabpanel">
@@ -484,6 +518,7 @@
     @endcan
 
     {{-- ── MEETINGS TAB ── --}}
+    @if($project->category !== 'site')
     <div class="tab-pane fade" id="meetings" role="tabpanel">
         <div class="p-3 border-bottom d-flex justify-content-between align-items-center">
             <h6 class="mb-0"><i class="bi bi-journal-text me-1"></i>Meeting History</h6>
@@ -553,6 +588,7 @@
             </ul>
         @endif
     </div>
+    @endif
 
     {{-- ── EMPLOYEES TAB ── --}}
     @can('update', $project)
@@ -865,6 +901,7 @@
         @endif
     </div>
     @endcanany
+    @endif
 
 </div>{{-- end tab-content --}}
 @endsection

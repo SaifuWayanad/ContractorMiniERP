@@ -6,7 +6,7 @@
     <div class="card-body">
         <x-form.section title="User Information" :first="true">
             <x-form.input name="name" label="Name" :value="$user->name" :required="true" maxlength="100" autofocus />
-            <x-form.input name="username" label="Username" :value="$user->username" :required="true" maxlength="50" autocomplete="off" help="Used to sign in. Lowercase letters, numbers, dots, underscores or hyphens." />
+            <x-form.input name="username" label="Username" :value="$user->username" :required="true" maxlength="50" autocomplete="off" />
             <x-form.input name="email" label="Email" type="email" :value="$user->email" maxlength="150" autocomplete="off" />
             <x-form.input name="phone" label="Phone" type="tel" :value="$user->phone" maxlength="20" />
         </x-form.section>

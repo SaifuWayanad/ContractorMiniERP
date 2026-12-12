@@ -61,6 +61,24 @@
     </div>
 </form>
 
+{{-- DEBUG: remove once card grid is confirmed working --}}
+<div id=”wk-debug-banner” style=”background:#1a3a5c;color:#fff;padding:8px 14px;border-radius:6px;font-size:0.8rem;margin-bottom:12px;display:flex;align-items:center;gap:8px;”>
+    <span>&#10003; CSS v2 loaded</span>
+    <span id=”wk-debug-css” style=”margin-left:auto;opacity:0.7”>checking...</span>
+</div>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    var el = document.createElement('div');
+    el.className = 'wk-grid';
+    el.style.position = 'absolute';
+    el.style.visibility = 'hidden';
+    document.body.appendChild(el);
+    var cs = window.getComputedStyle(el);
+    document.getElementById('wk-debug-css').textContent = 'display:' + cs.display + ' | template:' + cs.gridTemplateColumns;
+    document.body.removeChild(el);
+});
+</script>
+
 @if ($works->isEmpty())
     <div class=”card”>
         <x-empty-state icon=”bi-list-check” title=”No works found” message=”You haven't added any works yet.” />

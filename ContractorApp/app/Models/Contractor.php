@@ -41,7 +41,8 @@ class Contractor extends Model
         'works'           => ['label' => 'Works',           'icon' => 'bi-list-check',     'description' => 'View and update assigned works'],
         'attendance'      => ['label' => 'Attendance',      'icon' => 'bi-calendar-check', 'description' => 'View own attendance records'],
         'salary_payments' => ['label' => 'Salary Payments', 'icon' => 'bi-cash-coin',      'description' => 'View own salary payment history'],
-        'visits'          => ['label' => 'Visits',          'icon' => 'bi-geo-alt',        'description' => 'Log and view site visits'],
+        'visits'            => ['label' => 'Visits',            'icon' => 'bi-geo-alt',    'description' => 'Log and view site visits'],
+        'employee_expenses' => ['label' => 'Employee Expenses', 'icon' => 'bi-wallet2',    'description' => 'Submit and track out-of-pocket expenses'],
     ];
 
     protected function casts(): array

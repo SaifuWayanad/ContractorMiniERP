@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
-#[Fillable(['name', 'employee_code', 'phone', 'email', 'designation', 'joining_date', 'salary_type', 'salary_amount', 'status', 'notes'])]
+#[Fillable(['name', 'employee_code', 'phone', 'email', 'designation', 'joining_date', 'salary_type', 'salary_amount', 'salary_date', 'status', 'notes'])]
 class Employee extends Model
 {
     use BelongsToContractor, LogsActivity, SoftDeletes;

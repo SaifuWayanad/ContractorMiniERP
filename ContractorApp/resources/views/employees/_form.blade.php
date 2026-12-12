@@ -68,6 +68,15 @@
             </div>
 
             <x-form.input name="salary_amount" label="Salary Amount (₹)" type="number" step="0.01" min="0" :value="$employee->salary_amount" col="col-md-4" />
+
+            <div class="col-md-4">
+                <label class="form-label fw-semibold">Salary Date <span class="text-muted fw-normal small">(day of month)</span></label>
+                <input type="number" name="salary_date" class="form-control @error('salary_date') is-invalid @enderror"
+                       min="1" max="28" placeholder="e.g. 1 or 15"
+                       value="{{ old('salary_date', $employee->salary_date) }}" />
+                <div class="form-text">Day of month when salary is due (1–28).</div>
+                @error('salary_date')<div class="invalid-feedback">{{ $message }}</div>@enderror
+            </div>
         </x-form.section>
 
         <x-form.section title="Notes">

@@ -10,7 +10,37 @@
 <div class="card form-card">
     <div class="card-body">
         <x-form.section title="Work Information" :first="true">
-            <x-form.input name="title" label="Title" :value="$work->title" :required="true" maxlength="150" col="col-md-12 col-xl-8" autofocus />
+            @if($useDropdown ?? false)
+            {{-- Dropdown title for office/site project works --}}
+            <div class="col-md-8 col-xl-6">
+                <label class="form-label fw-semibold">Title <span class="req">*</span></label>
+                <div class="cs-wrapper" id="workTitleWrapper">
+                    <div class="cs-trigger">
+                        <span class="cs-value {{ old('title', $work->title) ? '' : 'cs-placeholder' }}">
+                            {{ old('title', $work->title) ?: 'Select title…' }}
+                        </span>
+                        <i class="bi bi-chevron-down cs-arrow"></i>
+                    </div>
+                    <div class="cs-panel">
+                        <div class="cs-search-wrap"><i class="bi bi-search"></i><input type="text" class="cs-search" placeholder="Search…"></div>
+                        <div class="cs-list" id="workTitleList">
+                            @foreach($titleOptions as $opt)
+                                <div class="cs-item" data-value="{{ $opt }}">{{ $opt }}</div>
+                            @endforeach
+                        </div>
+                        <div class="cs-footer">
+                            <button type="button" class="cs-add-btn" id="workTitleAddBtn">
+                                <i class="bi bi-plus-circle"></i> Add new title
+                            </button>
+                        </div>
+                    </div>
+                    <input type="hidden" name="title" id="workTitleInput" value="{{ old('title', $work->title ?? '') }}">
+                </div>
+                @error('title')<div class="text-danger small mt-1">{{ $message }}</div>@enderror
+            </div>
+            @else
+            <x-form.input name="title" label="Title" :value="old('title', $work->title)" :required="true" maxlength="150" col="col-md-12 col-xl-8" autofocus />
+            @endif
 
             {{-- Project CS-dropdown --}}
             <div class="col-md-6 col-xl-4">
@@ -112,6 +142,29 @@
     </div>
 </div>
 
+@if($useDropdown ?? false)
+{{-- Add New Title Modal --}}
+<div class="modal fade" id="addWorkTitleModal" tabindex="-1" aria-labelledby="addWorkTitleModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-sm">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="addWorkTitleModalLabel"><i class="bi bi-tag me-2"></i>New Work Title</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <label for="wtTitleModalName" class="form-label">Name <span class="text-danger">*</span></label>
+                <input type="text" class="form-control" id="wtTitleModalName" maxlength="150" autocomplete="off" placeholder="e.g. Interior Painting, Electrical Work…" />
+                <div class="invalid-feedback" id="wtTitleModalError"></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-primary btn-sm" id="wtTitleModalSave">Create &amp; Select</button>
+            </div>
+        </div>
+    </div>
+</div>
+@endif
+
 @push('scripts')
 <script>
 (function () {
@@ -120,11 +173,66 @@
         var input = document.getElementById(inputId);
         var orig  = cs._select.bind(cs);
         cs._select = function(v, l) { orig(v, l); if (input) input.value = v; };
+        return cs;
     }
 
     bindCs('workProjectWrapper',  'workProjectInput');
     bindCs('workPriorityWrapper', 'workPriorityInput');
     bindCs('workStatusWrapper',   'workStatusInput');
+
+    @if($useDropdown ?? false)
+    var titleInput = document.getElementById('workTitleInput');
+    var titleCs    = new CustomSelect('workTitleWrapper');
+    var origTitle  = titleCs._select.bind(titleCs);
+    titleCs._select = function(v, l) { origTitle(v, l); if (titleInput) titleInput.value = v; };
+
+    var addWorkTitleModal = bootstrap.Modal.getOrCreateInstance(document.getElementById('addWorkTitleModal'));
+    var wtTitleName  = document.getElementById('wtTitleModalName');
+    var wtTitleError = document.getElementById('wtTitleModalError');
+    var wtTitleSave  = document.getElementById('wtTitleModalSave');
+
+    document.getElementById('workTitleAddBtn').addEventListener('click', function (e) {
+        e.stopPropagation();
+        titleCs._close();
+        addWorkTitleModal.show();
+        setTimeout(function() { if (wtTitleName) wtTitleName.focus(); }, 300);
+    });
+
+    document.getElementById('addWorkTitleModal').addEventListener('hidden.bs.modal', function () {
+        wtTitleName.value = '';
+        wtTitleName.classList.remove('is-invalid'); wtTitleError.textContent = '';
+    });
+
+    wtTitleSave.addEventListener('click', async function () {
+        wtTitleName.classList.remove('is-invalid'); wtTitleError.textContent = '';
+        var name = wtTitleName.value.trim();
+        if (!name) { wtTitleName.classList.add('is-invalid'); wtTitleError.textContent = 'Name is required.'; return; }
+        wtTitleSave.disabled = true;
+        try {
+            var res = await fetch('{{ $addTitleOptionUrl }}', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': '{{ $csrfToken }}', 'Accept': 'application/json' },
+                body: JSON.stringify({ name: name }),
+            });
+            var data = await res.json();
+            if (!res.ok) {
+                var msg = data.errors ? Object.values(data.errors).flat().join(' ') : 'Error saving.';
+                wtTitleName.classList.add('is-invalid'); wtTitleError.textContent = msg; return;
+            }
+            var noData = document.querySelector('#workTitleList .no-data');
+            if (noData) noData.remove();
+            titleCs.addOption(data.name, data.name, true);
+            if (titleInput) titleInput.value = data.name;
+            addWorkTitleModal.hide();
+        } catch (e) {
+            wtTitleName.classList.add('is-invalid'); wtTitleError.textContent = 'Something went wrong.';
+        } finally { wtTitleSave.disabled = false; }
+    });
+
+    wtTitleName.addEventListener('keydown', function(e) {
+        if (e.key === 'Enter') { e.preventDefault(); wtTitleSave.click(); }
+    });
+    @endif
 })();
 </script>
 @endpush

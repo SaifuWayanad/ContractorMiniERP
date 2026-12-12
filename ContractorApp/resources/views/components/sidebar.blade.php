@@ -1,3 +1,4 @@
+@props(['sidebarActive' => null])
 @php
     $user = auth()->user();
     $isEmployeePortal = $user->isContractorUser() && $user->isEmployeePortal();
@@ -11,7 +12,8 @@
             'works'           => ['WORK',       'Works',           'bi-list-check',    'works.index',        'works.*',                                                      'works.view'],
             'attendance'      => ['EMPLOYEES',  'Attendance',      'bi-calendar-check','attendance.calendar-view', 'attendance.*',                                            'attendance.view'],
             'salary_payments' => ['EMPLOYEES',  'Salary Payments', 'bi-cash-coin',     'salary-payments.index','salary-payments.*',                                          'salary_payments.view'],
-            'visits'          => ['VISITS',     'Visits',          'bi-geo-alt',       'visits.index',       'visits.*',                                                     'visits.view'],
+            'visits'            => ['VISITS',     'Visits',            'bi-geo-alt',   'visits.index',             'visits.*',                 'visits.view'],
+            'employee_expenses' => ['EMPLOYEES', 'My Expenses',       'bi-wallet2',   'employee-expenses.index',  'employee-expenses.*',       'expenses.view'],
         ];
         $employeePortalSections = [];
         foreach ($enabledSections as $slug) {
@@ -71,14 +73,16 @@
                 ['Employees', 'bi-people-fill', 'employees.index', 'employees.*', 'employees.view'],
                 ['Attendance', 'bi-calendar-check', 'attendance.index', 'attendance.*', 'attendance.view'],
                 ['Salary Payments', 'bi-cash-coin', 'salary-payments.index', 'salary-payments.*', 'salary_payments.view'],
+                ['Emp. Expenses', 'bi-wallet2', 'employee-expenses.index', 'employee-expenses.*', 'expenses.view'],
                 ['Portal Settings', 'bi-toggles', 'employee-portal-settings.edit', 'employee-portal-settings.*', 'employees.view'],
             ],
             'SITE WORKERS' => [
                 ['Site Workers', 'bi-hammer', 'site-workers.index', 'site-workers.*', 'site_workers.view'],
-                ['SW Attendance', 'bi-calendar2-check', 'site-worker-attendances.index', 'site-worker-attendances.*', 'site_workers.view'],
-                ['SW Payments', 'bi-currency-rupee', 'site-worker-payments.index', 'site-worker-payments.*', 'site_workers.view'],
+                ['Site Workers Attendance', 'bi-calendar2-check', 'site-worker-attendances.index', 'site-worker-attendances.*', 'site_workers.view'],
+                ['Site Worker Payments', 'bi-currency-rupee', 'site-worker-payments.index', 'site-worker-payments.*', 'site_workers.view'],
             ],
             'REPORTS' => [
+                ['Work Updates', 'bi-clipboard2-check', 'reports.work-updates', 'reports.work-updates', 'reports.work_updates'],
                 ['Project-wise', 'bi-bar-chart-line', 'reports.outstanding', 'reports.outstanding', 'reports.outstanding'],
                 ['Customer-wise', 'bi-people', 'reports.customer-outstanding', 'reports.customer-outstanding', 'reports.customer_outstanding'],
                 ['Collections', 'bi-cash-stack', 'reports.collections', 'reports.collections', 'reports.collections'],
@@ -113,7 +117,9 @@
                     <div class="sidebar-heading">{{ $heading }}</div>
                 @endif
                 @foreach ($visible as [$label, $icon, $route, $pattern, $permission])
-                    @php($active = request()->routeIs(...explode('|', $pattern)))
+                    @php($active = isset($sidebarActive)
+                        ? $route === $sidebarActive
+                        : request()->routeIs(...explode('|', $pattern)))
                     <a @class(['sidebar-link', 'active' => $active]) href="{{ route($route) }}" @if ($active) aria-current="page" @endif>
                         <i class="bi {{ $icon }}" aria-hidden="true"></i>
                         <span>{{ $label }}</span>

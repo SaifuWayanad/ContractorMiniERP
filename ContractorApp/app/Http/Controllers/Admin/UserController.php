@@ -95,7 +95,7 @@ class UserController extends Controller
     {
         $this->authorize('update', $user);
 
-        $user->fill($request->safe()->only(['name', 'email', 'phone']));
+        $user->fill($request->safe()->only(['name', 'username', 'email', 'phone']));
         if ($request->filled('password')) {
             $user->password = $request->string('password')->value();
         }

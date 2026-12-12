@@ -22,6 +22,7 @@ use App\Http\Controllers\WorkDailyWorkerController;
 use App\Http\Controllers\WorkCollectionController;
 use App\Http\Controllers\WorkExpenseController;
 use App\Http\Controllers\WorkWorkerController;
+use App\Http\Controllers\EmployeeExpenseController;
 use App\Http\Controllers\ExpenseController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\ProjectPaymentController;
@@ -33,6 +34,7 @@ use App\Http\Controllers\SiteWorkerController;
 use App\Http\Controllers\SiteWorkerAttendanceController;
 use App\Http\Controllers\SiteWorkerPaymentController;
 use App\Http\Controllers\VisitController;
+use App\Http\Controllers\WorkTitleOptionController;
 use App\Http\Controllers\WorkTypeController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ProjectController;
@@ -115,16 +117,11 @@ Route::middleware(['auth', 'active'])->group(function (): void {
         Route::resource('purchases', PurchaseController::class);
         Route::resource('expenses', ExpenseController::class)->except('show');
         Route::patch('expenses/{expense}/reimburse', [ExpenseController::class, 'updateReimbursement'])->name('expenses.reimburse');
+
+        Route::resource('employee-expenses', EmployeeExpenseController::class)->except('show');
+        Route::patch('employee-expenses/{employeeExpense}/mark-paid', [EmployeeExpenseController::class, 'markPaid'])->name('employee-expenses.mark-paid');
         Route::resource('payments', ProjectPaymentController::class)->except('show');
 
-        Route::get('reports/outstanding', [ReportController::class, 'outstanding'])->name('reports.outstanding');
-        Route::get('reports/customer-outstanding', [ReportController::class, 'customerOutstanding'])->name('reports.customer-outstanding');
-        Route::get('reports/collections', [ReportController::class, 'collections'])->name('reports.collections');
-        Route::get('reports/expenses', [ReportController::class, 'expenses'])->name('reports.expenses');
-        Route::get('reports/employees', [ReportController::class, 'employees'])->name('reports.employees');
-        Route::get('reports/employee-performance', [ReportController::class, 'employeePerformance'])->name('reports.employee-performance');
-        Route::get('reports/site-workers', [ReportController::class, 'siteWorkers'])->name('reports.site-workers');
-        Route::get('reports/reimbursements', [ReportController::class, 'reimbursements'])->name('reports.reimbursements');
 
         Route::resource('employees', EmployeeController::class);
         Route::patch('employees/{employee}/status', [EmployeeController::class, 'updateStatus'])->name('employees.update-status');
@@ -161,6 +158,7 @@ Route::middleware(['auth', 'active'])->group(function (): void {
 
         // ── Site Worker Attendance ──
         Route::get('site-worker-attendances', [SiteWorkerAttendanceController::class, 'index'])->name('site-worker-attendances.index');
+        Route::get('site-worker-attendances/pdf', [SiteWorkerAttendanceController::class, 'pdf'])->name('site-worker-attendances.pdf');
         Route::get('site-worker-attendances/mark', [SiteWorkerAttendanceController::class, 'mark'])->name('site-worker-attendances.mark');
         Route::post('site-worker-attendances', [SiteWorkerAttendanceController::class, 'store'])->name('site-worker-attendances.store');
         Route::get('site-worker-attendances/date/{date}', [SiteWorkerAttendanceController::class, 'showDate'])->name('site-worker-attendances.show-date');
@@ -171,8 +169,12 @@ Route::middleware(['auth', 'active'])->group(function (): void {
         Route::get('site-worker-payments', [SiteWorkerPaymentController::class, 'index'])->name('site-worker-payments.index');
         Route::get('site-worker-payments/generate', [SiteWorkerPaymentController::class, 'generate'])->name('site-worker-payments.generate');
         Route::post('site-worker-payments', [SiteWorkerPaymentController::class, 'store'])->name('site-worker-payments.store');
-        Route::patch('site-worker-payments/{siteWorkerPayment}/mark-paid', [SiteWorkerPaymentController::class, 'markPaid'])->name('site-worker-payments.mark-paid');
+        Route::get('site-worker-payments/period', [SiteWorkerPaymentController::class, 'showPeriod'])->name('site-worker-payments.period');
+        Route::delete('site-worker-payments/period', [SiteWorkerPaymentController::class, 'destroyPeriod'])->name('site-worker-payments.destroy-period');
         Route::delete('site-worker-payments/{siteWorkerPayment}', [SiteWorkerPaymentController::class, 'destroy'])->name('site-worker-payments.destroy');
+
+        Route::post('work-title-options', [WorkTitleOptionController::class, 'store'])->name('work-title-options.store');
+        Route::delete('work-title-options/{workTitleOption}', [WorkTitleOptionController::class, 'destroy'])->name('work-title-options.destroy');
 
         Route::get('work-types', [WorkTypeController::class, 'index'])->name('work-types.index');
         Route::post('work-types', [WorkTypeController::class, 'store'])->name('work-types.store');
@@ -197,6 +199,21 @@ Route::middleware(['auth', 'active'])->group(function (): void {
         Route::post('employee-statuses/quick', [EmployeeStatusOptionController::class, 'quickStore'])->name('employee-statuses.quick');
         Route::put('employee-statuses/{employeeStatusOption}', [EmployeeStatusOptionController::class, 'update'])->name('employee-statuses.update');
         Route::delete('employee-statuses/{employeeStatusOption}', [EmployeeStatusOptionController::class, 'destroy'])->name('employee-statuses.destroy');
+    });
+
+    /*
+    | Reports: accessible by both contractor users and admin users.
+    */
+    Route::middleware('admin_or_contractor')->group(function (): void {
+        Route::get('reports/outstanding', [ReportController::class, 'outstanding'])->name('reports.outstanding');
+        Route::get('reports/customer-outstanding', [ReportController::class, 'customerOutstanding'])->name('reports.customer-outstanding');
+        Route::get('reports/collections', [ReportController::class, 'collections'])->name('reports.collections');
+        Route::get('reports/expenses', [ReportController::class, 'expenses'])->name('reports.expenses');
+        Route::get('reports/employees', [ReportController::class, 'employees'])->name('reports.employees');
+        Route::get('reports/employee-performance', [ReportController::class, 'employeePerformance'])->name('reports.employee-performance');
+        Route::get('reports/site-workers', [ReportController::class, 'siteWorkers'])->name('reports.site-workers');
+        Route::get('reports/reimbursements', [ReportController::class, 'reimbursements'])->name('reports.reimbursements');
+        Route::get('reports/work-updates', [ReportController::class, 'workUpdates'])->name('reports.work-updates');
     });
 
     /*

@@ -152,6 +152,8 @@ class AttendanceController extends Controller
             'attendance'                    => ['required', 'array'],
             'attendance.*.morning_status'   => ['required', 'string'],
             'attendance.*.evening_status'   => ['nullable', 'string'],
+            'attendance.*.start_time'       => ['nullable', 'date_format:H:i'],
+            'attendance.*.end_time'         => ['nullable', 'date_format:H:i'],
             'attendance.*.notes'            => ['nullable', 'string', 'max:500'],
         ]);
 
@@ -159,15 +161,19 @@ class AttendanceController extends Controller
         $date = $validated['date'];
 
         foreach ($validated['attendance'] as $employeeId => $data) {
-            Attendance::updateOrCreate(
+            $att = Attendance::updateOrCreate(
                 ['employee_id' => $employeeId, 'date' => $date],
                 [
                     'contractor_id'  => $contractorId,
                     'morning_status' => $data['morning_status'],
                     'evening_status' => $data['evening_status'] ?? null,
+                    'start_time'     => $data['start_time'] ?: null,
+                    'end_time'       => $data['end_time'] ?: null,
                     'notes'          => $data['notes'] ?? null,
                 ]
             );
+            $att->recalculateMinutes();
+            $att->saveQuietly();
         }
 
         return to_route('attendance.index', ['date' => $date])->with('toast', 'Attendance saved.');

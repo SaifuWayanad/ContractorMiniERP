@@ -81,7 +81,7 @@ class User extends Authenticatable
 
     public function hasPermission(string $permission): bool
     {
-        return $this->isSuperAdmin() || in_array($permission, $this->permissionNames(), true);
+        return $this->isAdmin() || in_array($permission, $this->permissionNames(), true);
     }
 
     public function isSuperAdmin(): bool

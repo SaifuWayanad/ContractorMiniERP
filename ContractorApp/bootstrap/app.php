@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\EnsureAccountIsActive;
+use App\Http\Middleware\EnsureAdminOrContractorUser;
 use App\Http\Middleware\EnsureAdminUser;
 use App\Http\Middleware\EnsureContractorUser;
 use Illuminate\Foundation\Application;
@@ -21,6 +22,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'active' => EnsureAccountIsActive::class,
             'contractor' => EnsureContractorUser::class,
             'admin' => EnsureAdminUser::class,
+            'admin_or_contractor' => EnsureAdminOrContractorUser::class,
         ]);
 
         $middleware->redirectGuestsTo(fn () => route('login'));

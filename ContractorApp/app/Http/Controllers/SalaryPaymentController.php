@@ -10,6 +10,7 @@ use App\Models\Employee;
 use App\Models\Expense;
 use App\Models\SalaryPayment;
 use App\Models\SalaryPaymentMethod;
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -67,18 +68,81 @@ class SalaryPaymentController extends Controller
         $month = $request->integer('month') ?: now()->month;
         $year  = $request->integer('year') ?: now()->year;
 
-        $employees = Employee::orderBy('name')->get(['id', 'name', 'designation', 'salary_type', 'salary_amount']);
+        $employees = Employee::where('status', 'active')
+            ->orderBy('name')
+            ->get(['id', 'name', 'designation', 'salary_type', 'salary_amount', 'salary_date', 'joining_date']);
 
         $existing = SalaryPayment::where('period_month', $month)
             ->where('period_year', $year)
             ->get()
             ->keyBy('employee_id');
 
+        // Build per-employee attendance + expense data
+        $employeeData = [];
+        foreach ($employees as $emp) {
+            $cycleDay = $emp->salary_date ?? $emp->joining_date?->day ?? 1;
+            [$periodStart, $periodEnd] = $this->getPeriodForMonth($cycleDay, $month, $year);
+
+            $attendanceRows = Attendance::where('employee_id', $emp->id)
+                ->whereBetween('date', [$periodStart, $periodEnd])
+                ->get();
+
+            $present   = $attendanceRows->filter(fn ($r) => $r->morning_status?->value === 'present')->count();
+            $halfDay   = $attendanceRows->filter(fn ($r) => $r->morning_status?->value === 'half_day')->count();
+            $absent    = $attendanceRows->filter(fn ($r) => $r->morning_status?->value === 'absent')->count();
+            $leave     = $attendanceRows->filter(fn ($r) => $r->morning_status?->value === 'leave')->count();
+            $totalDays = Carbon::parse($periodStart)->diffInDays(Carbon::parse($periodEnd)) + 1;
+
+            // Suggested salary: payable = present(1) + half_day(0.5); leave/absent = 0
+            $payableDays     = $present + ($halfDay * 0.5);
+            $suggestedAmount = null;
+            if ($emp->salary_amount > 0 && $totalDays > 0) {
+                if ($emp->salary_type === 'daily') {
+                    $suggestedAmount = round($payableDays * (float) $emp->salary_amount, 2);
+                } else {
+                    $suggestedAmount = round(($payableDays / $totalDays) * (float) $emp->salary_amount, 2);
+                }
+            }
+
+            $pendingExpenses = Expense::where('paid_by_employee_id', $emp->id)
+                ->whereIn('reimbursement_status', [ReimbursementStatus::Pending->value, ReimbursementStatus::Approved->value])
+                ->whereNull('reimbursed_in_salary_payment_id')
+                ->with('project:id,name')
+                ->get();
+
+            $employeeData[$emp->id] = [
+                'periodStart'     => $periodStart,
+                'periodEnd'       => $periodEnd,
+                'present'         => $present,
+                'halfDay'         => $halfDay,
+                'absent'          => $absent,
+                'leave'           => $leave,
+                'totalDays'       => $totalDays,
+                'suggestedAmount' => $suggestedAmount,
+                'pendingExpenses' => $pendingExpenses,
+                'expensesTotal'   => (float) $pendingExpenses->sum('amount'),
+            ];
+        }
+
         $paymentMethods = SalaryPaymentMethod::orderBy('name')->pluck('name');
         $statuses       = SalaryPaymentStatus::options();
         $months         = array_combine(range(1, 12), ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']);
 
-        return view('salary-payments.bulk', compact('employees', 'existing', 'month', 'year', 'paymentMethods', 'statuses', 'months'));
+        return view('salary-payments.bulk', compact('employees', 'employeeData', 'existing', 'month', 'year', 'paymentMethods', 'statuses', 'months'));
+    }
+
+    /** Returns [periodStart, periodEnd] for the given month/year and employee cycle day. */
+    private function getPeriodForMonth(int $cycleDay, int $month, int $year): array
+    {
+        if ($cycleDay === 1) {
+            $start = Carbon::create($year, $month, 1);
+            $end   = $start->copy()->endOfMonth();
+        } else {
+            // e.g. cycle day 15: period = 15th of prev month → 14th of this month
+            $start = Carbon::create($year, $month, 1)->subMonthNoOverflow()->setDay($cycleDay);
+            $end   = Carbon::create($year, $month, $cycleDay - 1);
+        }
+        return [$start->format('Y-m-d'), $end->format('Y-m-d')];
     }
 
     public function saveBulk(Request $request): RedirectResponse
@@ -86,15 +150,17 @@ class SalaryPaymentController extends Controller
         $this->authorize('create', SalaryPayment::class);
 
         $validated = $request->validate([
-            'month'          => ['required', 'integer', 'min:1', 'max:12'],
-            'year'           => ['required', 'integer', 'min:2000', 'max:2100'],
-            'payment_date'   => ['required', 'date'],
-            'payment_method' => ['nullable', 'string', 'max:100'],
-            'status'         => ['required', 'string'],
-            'rows'           => ['nullable', 'array'],
-            'rows.*.include' => ['nullable'],
-            'rows.*.amount'  => ['nullable', 'numeric', 'min:0'],
-            'rows.*.notes'   => ['nullable', 'string', 'max:500'],
+            'month'                => ['required', 'integer', 'min:1', 'max:12'],
+            'year'                 => ['required', 'integer', 'min:2000', 'max:2100'],
+            'payment_date'         => ['required', 'date'],
+            'payment_method'       => ['nullable', 'string', 'max:100'],
+            'status'               => ['required', 'string'],
+            'rows'                 => ['nullable', 'array'],
+            'rows.*.include'       => ['nullable'],
+            'rows.*.amount'        => ['nullable', 'numeric', 'min:0'],
+            'rows.*.notes'         => ['nullable', 'string', 'max:500'],
+            'rows.*.expense_ids'   => ['nullable', 'array'],
+            'rows.*.expense_ids.*' => ['integer'],
         ]);
 
         $month  = $validated['month'];
@@ -102,29 +168,43 @@ class SalaryPaymentController extends Controller
         $saved  = 0;
         $totalAmount = 0;
 
-        foreach ($validated['rows'] ?? [] as $employeeId => $data) {
-            if (empty($data['include'])) {
-                continue;
-            }
+        DB::transaction(function () use ($validated, $month, $year, &$saved, &$totalAmount) {
+            foreach ($validated['rows'] ?? [] as $employeeId => $data) {
+                if (empty($data['include'])) {
+                    continue;
+                }
 
-            $amount = (float) ($data['amount'] ?? 0);
-            if ($amount <= 0) {
-                continue;
-            }
+                $amount = (float) ($data['amount'] ?? 0);
+                if ($amount <= 0) {
+                    continue;
+                }
 
-            SalaryPayment::updateOrCreate(
-                ['employee_id' => (int) $employeeId, 'period_month' => $month, 'period_year' => $year],
-                [
-                    'amount'         => $amount,
-                    'payment_date'   => $validated['payment_date'],
-                    'payment_method' => $validated['payment_method'] ?: null,
-                    'status'         => $validated['status'],
-                    'notes'          => $data['notes'] ?: null,
-                ]
-            );
-            $saved++;
-            $totalAmount += $amount;
-        }
+                $payment = SalaryPayment::updateOrCreate(
+                    ['employee_id' => (int) $employeeId, 'period_month' => $month, 'period_year' => $year],
+                    [
+                        'amount'         => $amount,
+                        'payment_date'   => $validated['payment_date'],
+                        'payment_method' => $validated['payment_method'] ?: null,
+                        'status'         => $validated['status'],
+                        'notes'          => $data['notes'] ?: null,
+                    ]
+                );
+
+                // Mark selected employee expenses as reimbursed
+                $expenseIds = array_map('intval', $data['expense_ids'] ?? []);
+                if (! empty($expenseIds)) {
+                    Expense::whereIn('id', $expenseIds)
+                        ->where('paid_by_employee_id', (int) $employeeId)
+                        ->update([
+                            'reimbursement_status'            => ReimbursementStatus::Paid->value,
+                            'reimbursed_in_salary_payment_id' => $payment->id,
+                        ]);
+                }
+
+                $saved++;
+                $totalAmount += $amount;
+            }
+        });
 
         // Create / update a consolidated expense entry for this payroll run
         if ($saved > 0) {
@@ -158,8 +238,10 @@ class SalaryPaymentController extends Controller
         $periodStart = $request->string('period_start')->value() ?: null;
         $periodEnd   = $request->string('period_end')->value() ?: null;
 
-        $employees = Employee::where('status', 'active')->orderBy('name')->pluck('name', 'id');
-        $employee  = $employeeId ? Employee::find($employeeId) : null;
+        $employeeList = Employee::where('status', 'active')->orderBy('name')->get(['id', 'name', 'salary_date', 'joining_date']);
+        $employees    = $employeeList->pluck('name', 'id');
+        $joiningDays  = $employeeList->mapWithKeys(fn ($e) => [$e->id => $e->salary_date ?? $e->joining_date?->day]);
+        $employee     = $employeeId ? Employee::find($employeeId) : null;
 
         $attendanceSummary  = null;
         $pendingExpenses    = collect();
@@ -179,23 +261,26 @@ class SalaryPaymentController extends Controller
 
             $attendanceSummary = compact('present', 'halfDay', 'absent', 'leave', 'totalDays');
 
-            // Pending approved reimbursements
+            // Pending reimbursements (both Pending and Approved statuses)
             $pendingExpenses = Expense::where('paid_by_employee_id', $employee->id)
-                ->where('reimbursement_status', ReimbursementStatus::Approved->value)
+                ->whereIn('reimbursement_status', [ReimbursementStatus::Pending->value, ReimbursementStatus::Approved->value])
                 ->whereNull('reimbursed_in_salary_payment_id')
                 ->get();
 
-            // Suggest salary based on type
-            if ($employee->salary_type === 'daily' && $employee->salary_amount > 0) {
-                $payableDays = $present + ($halfDay * 0.5);
-                $suggestedAmount = round($payableDays * $employee->salary_amount, 2);
-            } elseif ($employee->salary_amount > 0) {
-                $suggestedAmount = $employee->salary_amount;
+            // Suggest salary: payable = present(1) + half_day(0.5); leave/absent = 0
+            $payableDays = $present + ($halfDay * 0.5);
+            if ($employee->salary_amount > 0 && $totalDays > 0) {
+                if ($employee->salary_type === 'daily') {
+                    $suggestedAmount = round($payableDays * (float) $employee->salary_amount, 2);
+                } else {
+                    $suggestedAmount = round(($payableDays / $totalDays) * (float) $employee->salary_amount, 2);
+                }
             }
         }
 
         return view('salary-payments.calculate', [
             'employees'          => $employees,
+            'joiningDays'        => $joiningDays,
             'employee'           => $employee,
             'periodStart'        => $periodStart,
             'periodEnd'          => $periodEnd,

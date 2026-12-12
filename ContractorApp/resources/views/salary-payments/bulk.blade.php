@@ -26,10 +26,10 @@
 
 @if($employees->isEmpty())
     <div class="card">
-        <x-empty-state icon="bi-people" title="No employees" message="Add employees first to process payroll." />
+        <x-empty-state icon="bi-people" title="No active employees" message="Add employees first to process payroll." />
     </div>
 @else
-<form method="post" action="{{ route('salary-payments.bulk.save') }}">
+<form method="post" action="{{ route('salary-payments.bulk.save') }}" id="payrollForm">
     @csrf
     <input type="hidden" name="month" value="{{ $month }}" />
     <input type="hidden" name="year" value="{{ $year }}" />
@@ -43,12 +43,11 @@
                     <input type="date" name="payment_date" class="form-control form-control-sm" value="{{ today()->format('Y-m-d') }}" required />
                 </div>
 
-                {{-- Payment Method CS-dropdown --}}
                 <div class="col-sm-6 col-md-3">
                     <label class="form-label small fw-semibold mb-1">Payment Method</label>
                     <div class="cs-wrapper cs-sm" id="bulkPmWrapper">
                         <div class="cs-trigger">
-                            <span class="cs-value {{ $paymentMethods->isNotEmpty() ? 'cs-placeholder' : 'cs-placeholder' }}">Select or add…</span>
+                            <span class="cs-value cs-placeholder">Select or add…</span>
                             <i class="bi bi-chevron-down cs-arrow"></i>
                         </div>
                         <div class="cs-panel">
@@ -68,7 +67,6 @@
                     </div>
                 </div>
 
-                {{-- Status CS-dropdown --}}
                 <div class="col-sm-6 col-md-3">
                     <label class="form-label small fw-semibold mb-1">Status <span class="text-danger">*</span></label>
                     <div class="cs-wrapper cs-sm" id="bulkStatusWrapper">
@@ -95,85 +93,225 @@
         </div>
     </div>
 
-    {{-- Employee table --}}
-    <div class="card">
-        <div class="card-header">
-            <strong class="small text-uppercase tracking-wide text-muted">{{ $months[$month] }} {{ $year }} — {{ $employees->count() }} employees</strong>
-        </div>
-        <div style="overflow:visible">
-            <table class="table table-hover align-middle mb-0">
-                <thead class="table-light">
-                    <tr>
-                        <th style="width:4%"></th>
-                        <th style="width:35%">Employee</th>
-                        <th style="width:25%">Basic Pay (₹)</th>
-                        <th style="width:36%">Notes</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach($employees as $emp)
-                    @php
-                        $existingPay   = $existing[$emp->id] ?? null;
-                        $defaultAmount = $existingPay ? (float) $existingPay->amount : (float) ($emp->salary_amount ?? 0);
-                        $autoCheck     = $existingPay !== null || $defaultAmount > 0;
-                    @endphp
-                    <tr>
-                        <td class="text-center">
-                            <input type="checkbox" name="rows[{{ $emp->id }}][include]" value="1"
-                                class="form-check-input row-check" @checked($autoCheck) />
-                        </td>
-                        <td>
-                            <div class="fw-semibold">{{ $emp->name }}</div>
+    {{-- Employee accordion --}}
+    <div class="accordion mb-3" id="payrollAccordion">
+        @foreach($employees as $emp)
+        @php
+            $d           = $employeeData[$emp->id];
+            $existingPay = $existing[$emp->id] ?? null;
+            $defaultAmt  = $existingPay ? (float)$existingPay->amount : ($d['suggestedAmount'] ?? (float)$emp->salary_amount ?? 0);
+            $autoCheck   = $existingPay !== null || $defaultAmt > 0;
+            $ps          = \Carbon\Carbon::parse($d['periodStart']);
+            $pe          = \Carbon\Carbon::parse($d['periodEnd']);
+        @endphp
+        <div class="accordion-item">
+            <h2 class="accordion-header" id="hdr-{{ $emp->id }}">
+                <button class="accordion-button collapsed py-2" type="button"
+                        data-bs-toggle="collapse" data-bs-target="#row-{{ $emp->id }}"
+                        aria-expanded="false" aria-controls="row-{{ $emp->id }}">
+                    <div class="d-flex align-items-center w-100 me-2 gap-3">
+                        {{-- Checkbox --}}
+                        <input type="checkbox"
+                               name="rows[{{ $emp->id }}][include]"
+                               value="1"
+                               class="form-check-input row-check flex-shrink-0"
+                               @checked($autoCheck)
+                               onclick="event.stopPropagation()" />
+
+                        {{-- Name + designation --}}
+                        <div class="flex-grow-1 min-w-0">
+                            <span class="fw-semibold">{{ $emp->name }}</span>
                             @if($emp->designation)
-                                <div class="text-muted small">{{ $emp->designation }}</div>
+                                <span class="text-muted small ms-2">{{ $emp->designation }}</span>
                             @endif
-                            @if($emp->salary_type)
-                                <span class="badge badge-soft-info mt-1" style="font-size:0.68rem">{{ $emp->salary_type }}</span>
+                            <span class="badge badge-soft-secondary ms-2" style="font-size:.68rem">{{ $emp->salary_type ?? 'monthly' }}</span>
+                        </div>
+
+                        {{-- Period label --}}
+                        <div class="text-muted small d-none d-md-block flex-shrink-0">
+                            {{ $ps->format('d M') }}–{{ $pe->format('d M Y') }}
+                        </div>
+
+                        {{-- Attendance quick stats --}}
+                        <div class="d-flex gap-2 flex-shrink-0 d-none d-sm-flex">
+                            <span class="badge badge-soft-success" title="Present">{{ $d['present'] }}P</span>
+                            @if($d['halfDay'] > 0)<span class="badge badge-soft-warning" title="Half Day">{{ $d['halfDay'] }}H</span>@endif
+                            @if($d['absent'] > 0)<span class="badge badge-soft-danger" title="Absent">{{ $d['absent'] }}A</span>@endif
+                        </div>
+
+                        {{-- Amount summary --}}
+                        <div class="text-end flex-shrink-0 me-2" style="min-width:100px">
+                            <div class="fw-semibold text-dark" id="summary-{{ $emp->id }}">
+                                ₹{{ number_format($defaultAmt + $d['expensesTotal'], 2) }}
+                            </div>
+                            @if($d['expensesTotal'] > 0)
+                            <div class="text-muted" style="font-size:.72rem">incl. ₹{{ number_format($d['expensesTotal'], 2) }} exp.</div>
                             @endif
                             @if($existingPay)
-                                <div class="text-success small mt-1">
-                                    <i class="bi bi-check-circle me-1"></i>Saved: ₹{{ number_format((float)$existingPay->amount, 2) }}
-                                    <span class="badge {{ $existingPay->status->badgeClass() }} ms-1" style="font-size:0.65rem">{{ $existingPay->status->label() }}</span>
-                                </div>
+                            <div class="text-success" style="font-size:.72rem"><i class="bi bi-check-circle me-1"></i>Saved</div>
                             @endif
-                        </td>
-                        <td>
-                            <input type="number"
-                                name="rows[{{ $emp->id }}][amount]"
-                                class="form-control form-control-sm"
-                                value="{{ $defaultAmount > 0 ? $defaultAmount : '' }}"
-                                min="0" step="0.01" placeholder="0.00" />
-                        </td>
-                        <td>
-                            <input type="text"
-                                name="rows[{{ $emp->id }}][notes]"
-                                class="form-control form-control-sm"
-                                value="{{ $existingPay?->notes ?? '' }}"
-                                placeholder="Note…" maxlength="500" />
-                        </td>
-                    </tr>
-                    @endforeach
-                </tbody>
-            </table>
-        </div>
-        <div class="card-footer d-flex justify-content-between align-items-center">
-            <a href="{{ route('salary-payments.index') }}" class="btn btn-outline-secondary btn-sm">Cancel</a>
-            <button type="submit" class="btn btn-primary btn-sm"><i class="bi bi-check-lg me-1"></i>Save Payments</button>
-        </div>
+                        </div>
+                    </div>
+                </button>
+            </h2>
+
+            <div id="row-{{ $emp->id }}" class="accordion-collapse collapse"
+                 aria-labelledby="hdr-{{ $emp->id }}" data-bs-parent="">
+                <div class="accordion-body pt-2 pb-3">
+                    <div class="row g-3">
+
+                        {{-- Left: Attendance + Expenses --}}
+                        <div class="col-lg-7">
+
+                            {{-- Attendance card --}}
+                            <div class="card mb-2 border-0 bg-light">
+                                <div class="card-body py-2 px-3">
+                                    <div class="small fw-semibold text-muted mb-2">
+                                        <i class="bi bi-calendar-check me-1"></i>Attendance
+                                        <span class="fw-normal ms-1">{{ $ps->format('d M') }} – {{ $pe->format('d M Y') }}
+                                            ({{ $d['totalDays'] }} days)</span>
+                                    </div>
+                                    <div class="d-flex gap-3 flex-wrap">
+                                        <div class="text-center">
+                                            <div class="fw-bold text-success fs-5">{{ $d['present'] }}</div>
+                                            <div class="text-muted" style="font-size:.75rem">Present</div>
+                                        </div>
+                                        <div class="text-center">
+                                            <div class="fw-bold text-warning fs-5">{{ $d['halfDay'] }}</div>
+                                            <div class="text-muted" style="font-size:.75rem">Half Day</div>
+                                        </div>
+                                        <div class="text-center">
+                                            <div class="fw-bold text-danger fs-5">{{ $d['absent'] }}</div>
+                                            <div class="text-muted" style="font-size:.75rem">Absent</div>
+                                        </div>
+                                        <div class="text-center">
+                                            <div class="fw-bold text-info fs-5">{{ $d['leave'] }}</div>
+                                            <div class="text-muted" style="font-size:.75rem">Leave</div>
+                                        </div>
+                                        <div class="ms-auto text-end">
+                                            <div class="text-muted" style="font-size:.75rem">Base rate</div>
+                                            <div class="small fw-semibold">₹{{ number_format((float)$emp->salary_amount, 2) }}
+                                                <span class="text-muted fw-normal">/{{ $emp->salary_type === 'daily' ? 'day' : 'month' }}</span>
+                                            </div>
+                                            @php
+                                                $payable = $d['present'] + $d['halfDay'] * 0.5;
+                                                $deduction = (float)$emp->salary_amount - ($d['suggestedAmount'] ?? (float)$emp->salary_amount);
+                                            @endphp
+                                            @if($deduction > 0)
+                                            <div class="text-danger" style="font-size:.72rem">
+                                                −₹{{ number_format($deduction, 2) }}
+                                                ({{ number_format($payable, 1) }}/{{ $d['totalDays'] }} days)
+                                            </div>
+                                            @endif
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            {{-- Employee expenses --}}
+                            @if($d['pendingExpenses']->isNotEmpty())
+                            <div class="card mb-0 border-0 bg-light">
+                                <div class="card-body py-2 px-3">
+                                    <div class="small fw-semibold text-muted mb-2">
+                                        <i class="bi bi-wallet2 me-1"></i>Employee Expenses to Reimburse
+                                        <span class="badge bg-warning text-dark ms-1">{{ $d['pendingExpenses']->count() }}</span>
+                                    </div>
+                                    @foreach($d['pendingExpenses'] as $expense)
+                                    <div class="d-flex align-items-center gap-2 mb-1">
+                                        <input type="checkbox"
+                                               class="form-check-input exp-check"
+                                               name="rows[{{ $emp->id }}][expense_ids][]"
+                                               value="{{ $expense->id }}"
+                                               data-amount="{{ $expense->amount }}"
+                                               data-emp="{{ $emp->id }}"
+                                               checked />
+                                        <div class="flex-grow-1 min-w-0">
+                                            <span class="small fw-semibold">{{ $expense->heading }}</span>
+                                            <span class="text-muted small ms-1">
+                                                {{ $expense->expense_date?->format('d M Y') }}
+                                                @if($expense->project) · {{ $expense->project->name }}@endif
+                                            </span>
+                                        </div>
+                                        <span class="small fw-semibold text-nowrap">₹{{ number_format((float)$expense->amount, 2) }}</span>
+                                    </div>
+                                    @endforeach
+                                    <div class="d-flex justify-content-end mt-1">
+                                        <span class="small text-muted me-2">Expenses total:</span>
+                                        <span class="small fw-bold" id="expTotal-{{ $emp->id }}">₹{{ number_format($d['expensesTotal'], 2) }}</span>
+                                    </div>
+                                </div>
+                            </div>
+                            @endif
+                        </div>
+
+                        {{-- Right: Payment inputs --}}
+                        <div class="col-lg-5">
+                            <div class="card border-0 bg-light h-100">
+                                <div class="card-body py-2 px-3">
+                                    <div class="small fw-semibold text-muted mb-2"><i class="bi bi-cash-coin me-1"></i>Payment</div>
+                                    <div class="row g-2">
+                                        <div class="col-6">
+                                            <label class="form-label form-label-sm fw-semibold mb-1">Base Salary (₹)</label>
+                                            <input type="number" step="0.01" min="0"
+                                                   class="form-control form-control-sm base-amt"
+                                                   data-emp="{{ $emp->id }}"
+                                                   value="{{ $d['suggestedAmount'] ?? (float)$emp->salary_amount }}"
+                                                   placeholder="0.00" />
+                                        </div>
+                                        <div class="col-6">
+                                            <label class="form-label form-label-sm fw-semibold mb-1">Reimbursements (₹)</label>
+                                            <input type="number" step="0.01" min="0"
+                                                   class="form-control form-control-sm reimb-amt"
+                                                   id="reimb-{{ $emp->id }}"
+                                                   value="{{ $d['expensesTotal'] }}"
+                                                   placeholder="0.00" readonly />
+                                        </div>
+                                        <div class="col-12">
+                                            <label class="form-label form-label-sm fw-semibold mb-1">Total Amount (₹) <span class="text-danger">*</span></label>
+                                            <input type="number" step="0.01" min="0"
+                                                   class="form-control form-control-sm fw-bold total-amt"
+                                                   name="rows[{{ $emp->id }}][amount]"
+                                                   id="total-{{ $emp->id }}"
+                                                   value="{{ number_format($defaultAmt + $d['expensesTotal'], 2, '.', '') }}"
+                                                   placeholder="0.00" />
+                                        </div>
+                                        <div class="col-12">
+                                            <label class="form-label form-label-sm fw-semibold mb-1">Notes</label>
+                                            <input type="text"
+                                                   name="rows[{{ $emp->id }}][notes]"
+                                                   class="form-control form-control-sm"
+                                                   value="{{ $existingPay?->notes ?? '' }}"
+                                                   placeholder="e.g. {{ $d['present'] }}P {{ $d['halfDay'] }}H {{ $d['absent'] }}A…"
+                                                   maxlength="500" />
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>{{-- /row --}}
+                </div>{{-- /accordion-body --}}
+            </div>{{-- /collapse --}}
+        </div>{{-- /accordion-item --}}
+        @endforeach
+    </div>{{-- /accordion --}}
+
+    <div class="d-flex justify-content-between align-items-center">
+        <a href="{{ route('salary-payments.index') }}" class="btn btn-outline-secondary btn-sm">Cancel</a>
+        <button type="submit" class="btn btn-primary"><i class="bi bi-check-lg me-1"></i>Save Payments</button>
     </div>
 </form>
 @endif
 
 {{-- Add Payment Method modal --}}
-<div class="modal fade" id="bulkAddPmModal" tabindex="-1" aria-hidden="true">
+<div class="modal fade" id="bulkAddPmModal" tabindex="-1" aria-labelledby="bulkAddPmModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-sm">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title"><i class="bi bi-credit-card me-2"></i>New Payment Method</h5>
+                <h5 class="modal-title" id="bulkAddPmModalLabel"><i class="bi bi-credit-card me-2"></i>New Payment Method</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
             <div class="modal-body">
-                <label class="form-label">Name <span class="text-danger">*</span></label>
+                <label for="bulkPmModalName" class="form-label">Name <span class="text-danger">*</span></label>
                 <input type="text" class="form-control" id="bulkPmModalName" maxlength="100" autocomplete="off" placeholder="e.g. NEFT, Wallet…" />
                 <div class="invalid-feedback" id="bulkPmModalError"></div>
             </div>
@@ -198,12 +336,49 @@
         document.querySelectorAll('.row-check').forEach(function (cb) { cb.checked = false; });
     });
 
-    // ── Payment Method CS-dropdown ──
+    // ── Expense checkbox → update reimbursements + total ──
+    document.querySelectorAll('.exp-check').forEach(function (cb) {
+        cb.addEventListener('change', function () {
+            var empId = cb.dataset.emp;
+            recalcEmployee(empId);
+        });
+    });
+
+    function recalcEmployee(empId) {
+        var expChecks = document.querySelectorAll('.exp-check[data-emp="' + empId + '"]');
+        var expTotal  = 0;
+        expChecks.forEach(function (c) { if (c.checked) expTotal += parseFloat(c.dataset.amount || 0); });
+
+        var reimbEl  = document.getElementById('reimb-' + empId);
+        var totalEl  = document.getElementById('total-' + empId);
+        var summaryEl = document.getElementById('summary-' + empId);
+        var baseEl   = document.querySelector('.base-amt[data-emp="' + empId + '"]');
+
+        if (reimbEl) reimbEl.value = expTotal.toFixed(2);
+
+        var base = parseFloat(baseEl?.value || 0);
+        var net  = base + expTotal;
+        if (totalEl)   totalEl.value = net.toFixed(2);
+        if (summaryEl) summaryEl.textContent = '₹' + net.toLocaleString('en-IN', {minimumFractionDigits:2, maximumFractionDigits:2});
+
+        var expTotalEl = document.getElementById('expTotal-' + empId);
+        if (expTotalEl) expTotalEl.textContent = '₹' + expTotal.toFixed(2);
+    }
+
+    // ── Base salary change → update total ──
+    document.querySelectorAll('.base-amt').forEach(function (input) {
+        input.addEventListener('input', function () {
+            recalcEmployee(input.dataset.emp);
+        });
+    });
+
+    // ── Payment Method CS ──
     var pmCs    = new CustomSelect('bulkPmWrapper');
     var pmInput = document.getElementById('bulkPmInput');
-    document.getElementById('bulkPmWrapper').addEventListener('cs:change', function (e) { pmInput.value = e.detail.value; });
+    var origPm  = pmCs._select.bind(pmCs);
+    pmCs._select = function(v, l) { origPm(v, l); pmInput.value = v; };
 
-    var pmModal     = new bootstrap.Modal(document.getElementById('bulkAddPmModal'));
+    var pmModal     = bootstrap.Modal.getOrCreateInstance(document.getElementById('bulkAddPmModal'));
     var pmModalName  = document.getElementById('bulkPmModalName');
     var pmModalError = document.getElementById('bulkPmModalError');
     var pmModalSave  = document.getElementById('bulkPmModalSave');
@@ -236,25 +411,13 @@
         finally { pmModalSave.disabled = false; }
     });
 
-    // ── Status CS-dropdown ──
+    // ── Status CS ──
     var statusCs    = new CustomSelect('bulkStatusWrapper');
     var statusInput = document.getElementById('bulkStatusInput');
+    var origSt = statusCs._select.bind(statusCs);
+    statusCs._select = function(v, l) { origSt(v, l); statusInput.value = v; };
     statusCs._select('paid', 'Paid');
-    document.getElementById('bulkStatusWrapper').addEventListener('cs:change', function (e) { statusInput.value = e.detail.value; });
 
-    // ── Fix CS panels escaping overflow containers ──
-    document.querySelectorAll('.cs-wrapper').forEach(function (wrapper) {
-        var panel = wrapper.querySelector('.cs-panel');
-        if (!panel) return;
-        new MutationObserver(function () {
-            if (wrapper.classList.contains('open')) {
-                var rect = wrapper.getBoundingClientRect();
-                panel.style.cssText = 'position:fixed!important;top:' + (rect.bottom + 2) + 'px;left:' + rect.left + 'px;right:auto;width:' + Math.max(rect.width, 160) + 'px;z-index:9999';
-            } else {
-                panel.style.cssText = '';
-            }
-        }).observe(wrapper, { attributes: true, attributeFilter: ['class'] });
-    });
 })();
 </script>
 @endpush

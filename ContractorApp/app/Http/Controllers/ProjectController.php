@@ -163,7 +163,7 @@ class ProjectController extends Controller
 
     public function show(Project $project): View
     {
-        $this->authorize('view', $project);
+        $this->authorizeCategory('view', $project->category, $project);
 
         $user = auth()->user();
         if ($user->isEmployeePortal()) {
@@ -174,10 +174,10 @@ class ProjectController extends Controller
             );
         }
 
-        [$backLabel, , $backRoute] = match ($project->category) {
-            'office' => ['Office Projects', null, route('office-projects.index')],
-            'site'   => ['Site Projects',   null, route('site-projects.index')],
-            default  => ['Projects',        null, route('projects.index')],
+        [$backLabel, , $backRoute, $sidebarActive] = match ($project->category) {
+            'office' => ['Office Projects', null, route('office-projects.index'), 'office-projects.index'],
+            'site'   => ['Site Projects',   null, route('site-projects.index'),   'site-projects.index'],
+            default  => ['Projects',        null, route('projects.index'),         null],
         };
 
         $project->load(['client', 'locations' => fn ($query) => $query->orderBy('id'), 'employees:id,name,designation']);
@@ -189,7 +189,7 @@ class ProjectController extends Controller
           ->orderByDesc('purchase_date')->orderByDesc('id')->get();
         $expenses  = $project->expenses()->orderByDesc('expense_date')->get();
         $payments  = $project->payments()->orderByDesc('payment_date')->get();
-        $works     = $project->works()->with(['assignee:id,name', 'payments'])->orderByRaw('due_date is null')->orderBy('due_date')->get();
+        $works     = $project->works()->with(['assignee:id,name', 'employees:id,name', 'payments'])->orderByRaw('due_date is null')->orderBy('due_date')->get();
 
         $financials = [
             'purchases_total' => (float) $purchases->sum(function (Purchase $p) use ($project): float {
@@ -211,6 +211,7 @@ class ProjectController extends Controller
             'project'            => $project,
             'backRoute'          => $backRoute,
             'backLabel'          => $backLabel,
+            'sidebarActive'      => $sidebarActive,
             'employees'          => $project->employees,
             'allEmployees'       => Employee::where('status', 'active')->orderBy('name')->get(['id', 'name', 'designation']),
             'selectedEmployeeIds' => $project->employees->pluck('id')->toArray(),
@@ -243,7 +244,7 @@ class ProjectController extends Controller
 
     public function addPurchases(Project $project): View
     {
-        $this->authorize('view', $project);
+        $this->authorizeCategory('view', $project->category, $project);
         $this->authorize('create', Purchase::class);
 
         $products = Product::orderBy('name')
@@ -263,7 +264,7 @@ class ProjectController extends Controller
 
     public function storePurchases(Request $request, Project $project): RedirectResponse
     {
-        $this->authorize('view', $project);
+        $this->authorizeCategory('view', $project->category, $project);
         $this->authorize('create', Purchase::class);
 
         $contractorId = $request->user()->contractor_id;
@@ -343,7 +344,7 @@ class ProjectController extends Controller
 
     public function editPurchase(Project $project, Purchase $purchase): View
     {
-        $this->authorize('view', $project);
+        $this->authorizeCategory('view', $project->category, $project);
         $this->authorize('update', $purchase);
 
         $purchase->load(['items.product:id,name,unit', 'items.project:id,name,project_number', 'product:id,name,unit']);
@@ -400,7 +401,7 @@ class ProjectController extends Controller
 
     public function updatePurchase(Request $request, Project $project, Purchase $purchase): RedirectResponse
     {
-        $this->authorize('view', $project);
+        $this->authorizeCategory('view', $project->category, $project);
         $this->authorize('update', $purchase);
 
         $contractorId = $request->user()->contractor_id;
@@ -479,23 +480,24 @@ class ProjectController extends Controller
 
     public function edit(Project $project): View
     {
-        $this->authorize('update', $project);
+        $this->authorizeCategory('edit', $project->category, $project);
 
-        [$backLabel, , $backRoute] = match ($project->category) {
-            'office' => ['Office Projects', null, route('office-projects.index')],
-            'site'   => ['Site Projects',   null, route('site-projects.index')],
-            default  => ['Projects',        null, route('projects.index')],
+        [$backLabel, , $backRoute, $sidebarActive] = match ($project->category) {
+            'office' => ['Office Projects', null, route('office-projects.index'), 'office-projects.index'],
+            'site'   => ['Site Projects',   null, route('site-projects.index'),   'site-projects.index'],
+            default  => ['Projects',        null, route('projects.index'),         null],
         };
 
         return view('projects.edit', $this->formData($project) + [
-            'backRoute' => $backRoute,
-            'backLabel' => $backLabel,
+            'backRoute'     => $backRoute,
+            'backLabel'     => $backLabel,
+            'sidebarActive' => $sidebarActive,
         ]);
     }
 
     public function update(ProjectRequest $request, Project $project): RedirectResponse
     {
-        $this->authorize('update', $project);
+        $this->authorizeCategory('edit', $project->category, $project);
 
         $data = $request->validated();
         $data['project_number'] = filled($data['project_number'] ?? null) ? $data['project_number'] : $project->project_number;
@@ -506,7 +508,7 @@ class ProjectController extends Controller
 
     public function updateMeeting(Request $request, Project $project): RedirectResponse
     {
-        $this->authorize('update', $project);
+        $this->authorizeCategory('edit', $project->category, $project);
 
         $data = $request->validate([
             'next_meeting_at'    => ['nullable', 'date'],
@@ -520,7 +522,7 @@ class ProjectController extends Controller
 
     public function updateDiscount(Request $request, Project $project): RedirectResponse
     {
-        $this->authorize('update', $project);
+        $this->authorizeCategory('edit', $project->category, $project);
 
         $data = $request->validate([
             'discount' => ['nullable', 'numeric', 'min:0', 'max:999999999999'],
@@ -536,7 +538,7 @@ class ProjectController extends Controller
      */
     public function destroy(Project $project): RedirectResponse
     {
-        $this->authorize('delete', $project);
+        $this->authorizeCategory('delete', $project->category, $project);
 
         DB::transaction(function () use ($project): void {
             $project->works()->get()->each->delete();

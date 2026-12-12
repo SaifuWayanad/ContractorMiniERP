@@ -40,10 +40,12 @@
             <table class="table table-hover align-middle mb-0" style="border-collapse:separate;border-spacing:0">
                 <thead class="table-light">
                     <tr>
-                        <th style="width:50%">Employee</th>
-                        <th style="width:18%">Morning</th>
-                        <th style="width:18%">Evening</th>
-                        <th style="width:14%">Notes</th>
+                        <th style="width:34%">Employee</th>
+                        <th style="width:14%">Morning</th>
+                        <th style="width:14%">Evening</th>
+                        <th style="width:11%">In Time</th>
+                        <th style="width:11%">Out Time</th>
+                        <th style="width:16%">Notes</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -86,6 +88,16 @@
                                 </div>
                                 <input type="hidden" name="attendance[{{ $emp->id }}][evening_status]" id="eveningInput_{{ $emp->id }}" value="{{ $att && $att->evening_status ? $att->evening_status->value : '' }}">
                             </div>
+                        </td>
+                        <td>
+                            <input type="time" name="attendance[{{ $emp->id }}][start_time]"
+                                class="form-control form-control-sm"
+                                value="{{ old('attendance.'.$emp->id.'.start_time', $att?->start_time ? \Carbon\Carbon::parse($att->start_time)->format('H:i') : '') }}">
+                        </td>
+                        <td>
+                            <input type="time" name="attendance[{{ $emp->id }}][end_time]"
+                                class="form-control form-control-sm"
+                                value="{{ old('attendance.'.$emp->id.'.end_time', $att?->end_time ? \Carbon\Carbon::parse($att->end_time)->format('H:i') : '') }}">
                         </td>
                         <td>
                             <input type="text" name="attendance[{{ $emp->id }}][notes]" class="form-control form-control-sm" placeholder="Note…" value="{{ old('attendance.'.$emp->id.'.notes', $att?->notes ?? '') }}" maxlength="500" style="min-height:calc(1.5em + 0.5rem + 2px)">

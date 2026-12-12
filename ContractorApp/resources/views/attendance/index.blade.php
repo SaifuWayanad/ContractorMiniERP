@@ -85,6 +85,8 @@
                     <th>Employee</th>
                     <th>Morning</th>
                     <th>Evening</th>
+                    <th>In Time</th>
+                    <th>Out Time</th>
                     <th>Status</th>
                     <th class="text-end"><span class="visually-hidden">Actions</span></th>
                 </tr>
@@ -120,6 +122,8 @@
                             <span class="text-muted">—</span>
                         @endif
                     </td>
+                    <td class="text-nowrap">{{ $att->start_time ? \Carbon\Carbon::parse($att->start_time)->format('h:i A') : '—' }}</td>
+                    <td class="text-nowrap">{{ $att->end_time ? \Carbon\Carbon::parse($att->end_time)->format('h:i A') : '—' }}</td>
                     <td><span class="badge {{ $derived->badgeClass() }}">{{ $derived->label() }}</span></td>
                     <td class="text-end">
                         @can('delete', $att)

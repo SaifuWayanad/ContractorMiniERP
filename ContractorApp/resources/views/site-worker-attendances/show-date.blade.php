@@ -7,7 +7,7 @@
     <div>
         <nav aria-label="breadcrumb">
             <ol class="breadcrumb mb-1 small">
-                <li class="breadcrumb-item"><a href="{{ route('site-worker-attendances.index') }}">SW Attendance</a></li>
+                <li class="breadcrumb-item"><a href="{{ route('site-worker-attendances.index') }}">Site Workers Attendance</a></li>
                 <li class="breadcrumb-item active">{{ \Carbon\Carbon::parse($date)->format('d M Y') }}</li>
             </ol>
         </nav>

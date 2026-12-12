@@ -563,6 +563,49 @@ class ReportController extends Controller
         ]);
     }
 
+    public function workUpdates(Request $request): View
+    {
+        $this->authorize('reports.work_updates');
+
+        $filters = [
+            'search'      => $request->string('search')->trim()->value(),
+            'employee_id' => $request->integer('employee_id') ?: null,
+            'project_id'  => $request->integer('project_id') ?: null,
+            'status'      => $request->string('status')->trim()->value() ?: null,
+            'date_from'   => $request->string('date_from')->trim()->value() ?: null,
+            'date_to'     => $request->string('date_to')->trim()->value() ?: null,
+        ];
+
+        $works = Work::query()
+            ->with(['project:id,name,category,location,type_of_work', 'client:id,name', 'assignee:id,name', 'employees:id,name'])
+            ->when($filters['search'] !== '', fn ($q) => $q->search($filters['search']))
+            ->when($filters['project_id'], fn ($q, $pid) => $q->where('project_id', $pid))
+            ->when($filters['status'], fn ($q, $s) => $q->where('status', $s))
+            ->when($filters['date_from'], fn ($q) => $q->whereDate('start_date', '>=', $filters['date_from']))
+            ->when($filters['date_to'], fn ($q) => $q->whereDate('start_date', '<=', $filters['date_to']))
+            ->when($filters['employee_id'], function ($q, $eid) {
+                $q->where(fn ($inner) =>
+                    $inner->where('assigned_to', $eid)
+                          ->orWhereHas('employees', fn ($e) => $e->where('employees.id', $eid))
+                );
+            })
+            ->orderByDesc('start_date')
+            ->orderByDesc('id')
+            ->get();
+
+        $allEmployees = Employee::orderBy('name')->pluck('name', 'id');
+        $allProjects  = Project::orderBy('name')->pluck('name', 'id');
+
+        return view('reports.work-updates', [
+            'works'        => $works,
+            'filters'      => $filters,
+            'allEmployees' => $allEmployees,
+            'allProjects'  => $allProjects,
+            'statuses'     => \App\Enums\WorkStatus::options(),
+            'companyName'  => auth()->user()->contractor?->company_name ?? '',
+        ]);
+    }
+
     public function reimbursements(Request $request): View
     {
         $this->authorize('reports.reimbursements');

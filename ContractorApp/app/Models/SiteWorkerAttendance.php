@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-#[Fillable(['site_worker_id', 'project_id', 'date', 'status', 'daily_rate_snapshot', 'notes',
+#[Fillable(['site_worker_id', 'project_id', 'date', 'status', 'units', 'daily_rate_snapshot', 'notes',
            'morning_start', 'morning_end', 'evening_start', 'evening_end'])]
 class SiteWorkerAttendance extends Model
 {
@@ -19,6 +19,7 @@ class SiteWorkerAttendance extends Model
         return [
             'date'                 => 'date',
             'status'               => SiteWorkerAttendanceStatus::class,
+            'units'                => 'decimal:2',
             'daily_rate_snapshot'  => 'decimal:2',
         ];
     }
@@ -35,10 +36,19 @@ class SiteWorkerAttendance extends Model
         return $this->belongsTo(Project::class)->withTrashed();
     }
 
+    /** Day-units worked: uses the numeric units field, falls back to status enum fraction. */
+    public function effectiveUnits(): float
+    {
+        if ($this->units !== null) {
+            return (float) $this->units;
+        }
+        return $this->status?->payFraction() ?? 0.0;
+    }
+
     /** Amount payable for this single attendance record */
     public function payableAmount(): float
     {
         $rate = (float) ($this->daily_rate_snapshot ?? $this->siteWorker?->daily_rate ?? 0);
-        return round($this->status->payFraction() * $rate, 2);
+        return round($this->effectiveUnits() * $rate, 2);
     }
 }

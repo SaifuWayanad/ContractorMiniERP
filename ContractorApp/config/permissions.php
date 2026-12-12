@@ -43,6 +43,7 @@ return [
                 'employee_performance',
                 'site_workers',
                 'reimbursements',
+                'work_updates',
             ],
             'portals' => ['admin', 'contractor'],
         ],

@@ -134,6 +134,7 @@
             @endif
         </x-card>
 
+        @if($work->project?->category !== 'office')
         {{-- Collections --}}
         <x-card title="Collections">
             @can('update', $work)
@@ -221,6 +222,7 @@
                 </table>
             @endif
         </x-card>
+        @endif
 
         @if($work->employees->isNotEmpty())
         <x-card title="Assigned Employees">
@@ -249,6 +251,7 @@
             </dl>
         </x-card>
 
+        @if($work->project?->category !== 'office')
         {{-- Workers (casual / named) --}}
         <x-card title="Workers">
             @can('update', $work)
@@ -277,7 +280,9 @@
                 @endif
             </div>
         </x-card>
+        @endif
 
+        @if($work->project?->category !== 'office')
         <x-card title="Site Workers Log">
             @can('update', $work)
             <form method="post" action="{{ route('works.daily-workers.store', $work) }}" class="mb-3">
@@ -350,6 +355,7 @@
                 </div>
             @endif
         </x-card>
+        @endif
 
     </div>
 </div>
@@ -363,11 +369,13 @@
     var expPmOrig  = expPmCs._select.bind(expPmCs);
     expPmCs._select = function (v, l) { expPmOrig(v, l); if (expPmInput) expPmInput.value = v; };
 
-    // Collections payment method CS-dropdown
-    var colPmCs    = new CustomSelect('workColPmWrapper');
-    var colPmInput = document.getElementById('workColPmInput');
-    var colPmOrig  = colPmCs._select.bind(colPmCs);
-    colPmCs._select = function (v, l) { colPmOrig(v, l); if (colPmInput) colPmInput.value = v; };
+    // Collections payment method CS-dropdown (site projects only)
+    if (document.getElementById('workColPmWrapper')) {
+        var colPmCs    = new CustomSelect('workColPmWrapper');
+        var colPmInput = document.getElementById('workColPmInput');
+        var colPmOrig  = colPmCs._select.bind(colPmCs);
+        colPmCs._select = function (v, l) { colPmOrig(v, l); if (colPmInput) colPmInput.value = v; };
+    }
 
     // Workers AJAX
     var storeUrl  = '{{ route('works.workers.store', $work) }}';

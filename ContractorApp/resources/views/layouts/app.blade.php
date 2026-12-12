@@ -14,7 +14,7 @@
 </head>
 <body>
     <div class="app-shell">
-        <x-sidebar />
+        <x-sidebar :sidebar-active="$sidebarActive ?? null" />
 
         <div class="main-area">
             <x-navbar />

@@ -1,10 +1,14 @@
 @extends('layouts.app')
 
-@section('title', 'SW Attendance')
+@section('title', 'Site Workers Attendance')
 
 @section('content')
-<x-page-header title="SW Attendance" subtitle="Daily attendance records for site workers.">
+<x-page-header title="Site Workers Attendance" subtitle="Weekly attendance records for site workers.">
     <x-slot:actions>
+        <a href="{{ route('site-worker-attendances.pdf', ['month' => $filters['month']]) }}"
+           class="btn btn-outline-secondary btn-sm" target="_blank">
+            <i class="bi bi-file-earmark-pdf me-1"></i>Download PDF
+        </a>
         @can('create', App\Models\SiteWorkerAttendance::class)
             <a href="{{ route('site-worker-attendances.mark') }}" class="btn btn-primary btn-sm">
                 <i class="bi bi-clipboard-check me-1"></i>Mark Attendance
@@ -24,77 +28,58 @@
     </div>
 </form>
 
-@if($dates->isEmpty())
+@if($weeks->isEmpty())
     <div class="card">
         <x-empty-state icon="bi-clipboard-check" title="No attendance records"
             message="No attendance has been marked for this month." />
     </div>
 @else
-    <x-table-card :paginator="$dates">
-        <table class="table table-hover align-middle">
-            <thead>
-                <tr>
-                    <th>Date</th>
-                    <th class="text-center">Total</th>
-                    <th class="text-center d-none d-sm-table-cell">Present</th>
-                    <th class="text-center d-none d-sm-table-cell">Half Day</th>
-                    <th class="text-center d-none d-sm-table-cell">Absent</th>
-                    <th class="text-end"><span class="visually-hidden">Actions</span></th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach($dates as $row)
-                <tr>
-                    <td>
-                        <a href="{{ route('site-worker-attendances.show-date', $row->date) }}" class="fw-semibold text-decoration-none">
-                            {{ \Carbon\Carbon::parse($row->date)->format('l, d M Y') }}
-                        </a>
-                        <div class="d-sm-none text-muted small mt-1">
-                            <span class="text-success me-2">{{ $row->present_count }}P</span>
-                            @if($row->half_count > 0)<span class="text-warning me-2">{{ $row->half_count }}H</span>@endif
-                            <span class="text-danger">{{ $row->absent_count }}A</span>
-                        </div>
-                    </td>
-                    <td class="text-center">{{ $row->total }}</td>
-                    <td class="text-center d-none d-sm-table-cell">
-                        @if($row->present_count > 0)
-                            <span class="badge badge-soft-success">{{ $row->present_count }}</span>
-                        @else
-                            <span class="text-muted">0</span>
-                        @endif
-                    </td>
-                    <td class="text-center d-none d-sm-table-cell">
-                        @if($row->half_count > 0)
-                            <span class="badge badge-soft-warning">{{ $row->half_count }}</span>
-                        @else
-                            <span class="text-muted">0</span>
-                        @endif
-                    </td>
-                    <td class="text-center d-none d-sm-table-cell">
-                        @if($row->absent_count > 0)
-                            <span class="badge badge-soft-danger">{{ $row->absent_count }}</span>
-                        @else
-                            <span class="text-muted">0</span>
-                        @endif
-                    </td>
-                    <td class="text-end">
-                        <div class="d-flex gap-1 justify-content-end">
-                            <a href="{{ route('site-worker-attendances.show-date', $row->date) }}"
-                               class="btn btn-icon btn-sm" title="View">
-                                <i class="bi bi-eye"></i>
-                            </a>
+    <div class="card">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th>Week</th>
+                        <th class="text-center">Workers</th>
+                        <th class="text-center d-none d-sm-table-cell">Days Entered</th>
+                        <th class="text-end d-none d-sm-table-cell">Total W/D</th>
+                        <th class="text-end"><span class="visually-hidden">Actions</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach($weeks as $week)
+                    <tr>
+                        <td>
+                            <div class="fw-semibold">
+                                {{ $week->week_start_co->format('d M') }} – {{ $week->week_end_co->format('d M Y') }}
+                            </div>
+                            <div class="text-muted small">
+                                Week {{ $week->week_start_co->weekOfYear }}
+                                · {{ $week->days_recorded }} day{{ $week->days_recorded !== 1 ? 's' : '' }} recorded
+                            </div>
+                        </td>
+                        <td class="text-center">
+                            <span class="badge badge-soft-primary">{{ $week->worker_count }}</span>
+                        </td>
+                        <td class="text-center d-none d-sm-table-cell">
+                            {{ $week->days_recorded }}
+                        </td>
+                        <td class="text-end d-none d-sm-table-cell fw-semibold">
+                            {{ number_format($week->total_units, 1) }}
+                        </td>
+                        <td class="text-end">
                             @can('create', App\Models\SiteWorkerAttendance::class)
-                                <a href="{{ route('site-worker-attendances.mark', ['date' => $row->date]) }}"
-                                   class="btn btn-icon btn-sm" title="Edit">
+                                <a href="{{ route('site-worker-attendances.mark', ['week_start' => $week->week_start]) }}"
+                                   class="btn btn-icon btn-sm" title="Edit Week">
                                     <i class="bi bi-pencil"></i>
                                 </a>
                             @endcan
-                        </div>
-                    </td>
-                </tr>
-                @endforeach
-            </tbody>
-        </table>
-    </x-table-card>
+                        </td>
+                    </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        </div>
+    </div>
 @endif
 @endsection

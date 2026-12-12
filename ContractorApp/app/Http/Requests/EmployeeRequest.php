@@ -23,6 +23,7 @@ class EmployeeRequest extends FormRequest
             'joining_date'  => ['nullable', 'date'],
             'salary_type'   => ['nullable', 'string', 'max:100'],
             'salary_amount' => ['nullable', 'numeric', 'min:0'],
+            'salary_date'   => ['nullable', 'integer', 'min:1', 'max:28'],
             'notes'         => ['nullable', 'string', 'max:5000'],
         ];
     }

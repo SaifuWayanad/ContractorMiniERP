@@ -9,6 +9,7 @@ use App\Http\Requests\WorkRequest;
 use App\Models\Client;
 use App\Models\Employee;
 use App\Models\Project;
+use App\Models\WorkTitleOption;
 use App\Models\SalaryPaymentMethod;
 use App\Models\User;
 use App\Models\Work;
@@ -91,7 +92,12 @@ class WorkController extends Controller
         $work = new Work(['status' => WorkStatus::Pending, 'priority' => WorkPriority::Medium, 'start_date' => today()]);
         $work->project_id = $request->integer('project_id') ?: null;
 
-        return view('works.create', $this->formData($work));
+        $fromProject = null;
+        if ($work->project_id) {
+            $fromProject = Project::find($work->project_id);
+        }
+
+        return view('works.create', $this->formData($work, $fromProject));
     }
 
     public function store(WorkRequest $request): RedirectResponse
@@ -139,7 +145,7 @@ class WorkController extends Controller
     {
         $this->authorize('update', $work);
 
-        return view('works.edit', $this->formData($work));
+        return view('works.edit', $this->formData($work, $work->project));
     }
 
     public function update(WorkRequest $request, Work $work): RedirectResponse
@@ -178,8 +184,10 @@ class WorkController extends Controller
     /**
      * @return array<string, mixed>
      */
-    private function formData(Work $work): array
+    private function formData(Work $work, ?Project $contextProject = null): array
     {
+        $useDropdown = in_array($contextProject?->category, ['office', 'site']);
+
         return [
             'work'                => $work,
             'projects'            => Project::query()
@@ -193,6 +201,12 @@ class WorkController extends Controller
                 ->pluck('name', 'id'),
             'allEmployees'        => Employee::where('status', 'active')->orderBy('name')->get(['id', 'name', 'designation']),
             'selectedEmployeeIds' => $work->exists ? $work->employees()->pluck('employees.id')->toArray() : [],
+            'useDropdown'         => $useDropdown,
+            'titleOptions'        => $useDropdown
+                ? WorkTitleOption::orderBy('name')->pluck('name')
+                : collect(),
+            'addTitleOptionUrl'   => route('work-title-options.store'),
+            'csrfToken'           => csrf_token(),
         ];
     }
 }

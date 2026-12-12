@@ -31,13 +31,14 @@ class DashboardController extends Controller
                 'summary'          => $this->dashboard->employeeSummary($employee),
                 'recentProjects'   => $this->dashboard->employeeRecentProjects($employee),
                 'employeeWorks'    => $this->dashboard->employeeWorks($employee),
-                'deadlines'        => [],
-                'todaysMeetings'   => collect(),
-                'upcomingMeetings' => collect(),
-                'recentClients'    => collect(),
-                'activity'         => collect(),
+                'deadlines'          => [],
+                'todaysMeetings'     => collect(),
+                'upcomingMeetings'   => collect(),
+                'recentClients'      => collect(),
+                'activity'           => collect(),
                 'statusDistribution' => [],
-                'trend'            => [],
+                'trend'              => [],
+                'salaryDueToday'     => collect(),
             ]);
         }
 
@@ -55,6 +56,7 @@ class DashboardController extends Controller
             'upcomingMeetings'   => $this->dashboard->upcomingMeetings($contractorId),
             'activity'           => $user->can('activity.view') ? $this->dashboard->recentActivity($contractorId) : collect(),
             'employeeWorks'      => collect(),
+            'salaryDueToday'     => $user->can('salary_payments.view') ? $this->dashboard->salaryDueToday($contractorId) : collect(),
         ]);
     }
 

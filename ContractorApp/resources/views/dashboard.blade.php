@@ -39,6 +39,39 @@
 </div>
 
 @if (! $isEmployeePortal)
+
+{{-- Salary due today alert --}}
+@if(isset($salaryDueToday) && $salaryDueToday->isNotEmpty())
+<div class="alert alert-warning d-flex align-items-start gap-3 mb-3 shadow-sm" role="alert" style="border-left:4px solid #f59e0b;">
+    <i class="bi bi-bell-fill fs-5 mt-1 flex-shrink-0 text-warning"></i>
+    <div class="flex-grow-1 min-w-0">
+        <div class="fw-semibold mb-1">
+            Salary Due Today &mdash; {{ today()->format('d M Y') }}
+            <span class="badge bg-warning text-dark ms-1">{{ $salaryDueToday->count() }}</span>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            @foreach($salaryDueToday as $emp)
+            <a href="{{ route('salary-payments.bulk', ['month' => now()->month, 'year' => now()->year]) }}"
+               class="badge bg-white text-dark border text-decoration-none d-flex align-items-center gap-1"
+               style="font-size:.8rem;padding:.35em .65em">
+                <i class="bi bi-person-fill text-warning"></i>
+                {{ $emp->name }}
+                @if($emp->salary_amount)
+                    <span class="text-muted ms-1">₹{{ number_format((float)$emp->salary_amount, 0) }}</span>
+                @endif
+            </a>
+            @endforeach
+        </div>
+        <div class="mt-2">
+            <a href="{{ route('salary-payments.bulk', ['month' => now()->month, 'year' => now()->year]) }}"
+               class="btn btn-warning btn-sm">
+                <i class="bi bi-cash-coin me-1"></i>Process Payroll
+            </a>
+        </div>
+    </div>
+</div>
+@endif
+
 {{-- Meetings (contractor users only) --}}
 <div class="row g-3 mb-4">
     <div class="col-12 col-xl-6">

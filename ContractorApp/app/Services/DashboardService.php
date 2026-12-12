@@ -301,6 +301,33 @@ class DashboardService
     }
 
     /**
+     * Active employees whose salary is due today (salary_date matches today's day,
+     * and no salary payment exists yet for this month/year).
+     *
+     * @return Collection<int, Employee>
+     */
+    public function salaryDueToday(int $contractorId): \Illuminate\Support\Collection
+    {
+        $today    = now();
+        $todayDay = (int) $today->format('j');
+        $month    = $today->month;
+        $year     = $today->year;
+
+        // IDs already paid this month
+        $paidIds = \App\Models\SalaryPayment::where('period_month', $month)
+            ->where('period_year', $year)
+            ->pluck('employee_id')
+            ->all();
+
+        return Employee::where('contractor_id', $contractorId)
+            ->where('status', 'active')
+            ->where('salary_date', $todayDay)
+            ->whereNotIn('id', $paidIds)
+            ->orderBy('name')
+            ->get(['id', 'name', 'designation', 'salary_amount', 'salary_date']);
+    }
+
+    /**
      * SQL that formats a timestamp column as Y-m-d or Y-m, for the current database driver.
      */
     public static function dateBucketExpression(string $column, string $unit): string
