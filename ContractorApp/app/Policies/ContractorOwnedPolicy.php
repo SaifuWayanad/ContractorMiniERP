@@ -32,7 +32,7 @@ abstract class ContractorOwnedPolicy
 
     public function view(User $user, Model $record): bool
     {
-        return $user->hasPermission($this->permission('view')) && $this->canAccess($user, $record);
+        return $user->hasPermission($this->permission('view', $record)) && $this->canAccess($user, $record);
     }
 
     public function create(User $user): bool
@@ -47,22 +47,22 @@ abstract class ContractorOwnedPolicy
     public function update(User $user, Model $record): bool
     {
         if ($user->isAdmin()) {
-            return $user->hasPermission($this->permission('edit'));
+            return $user->hasPermission($this->permission('edit', $record));
         }
 
         return $user->isContractorUser()
-            && $user->hasPermission($this->permission('edit'))
+            && $user->hasPermission($this->permission('edit', $record))
             && $this->ownsRecord($user, $record);
     }
 
     public function delete(User $user, Model $record): bool
     {
         if ($user->isAdmin()) {
-            return $user->hasPermission($this->permission('delete'));
+            return $user->hasPermission($this->permission('delete', $record));
         }
 
         return $user->isContractorUser()
-            && $user->hasPermission($this->permission('delete'))
+            && $user->hasPermission($this->permission('delete', $record))
             && $this->ownsRecord($user, $record);
     }
 
@@ -76,7 +76,10 @@ abstract class ContractorOwnedPolicy
         return $user->contractor_id !== null && $user->contractor_id === $record->getAttribute('contractor_id');
     }
 
-    private function permission(string $ability): string
+    /**
+     * The permission needed for an ability. Policies may use a different group depending on the record.
+     */
+    protected function permission(string $ability, ?Model $record = null): string
     {
         return $this->permissionGroup().'.'.$ability;
     }

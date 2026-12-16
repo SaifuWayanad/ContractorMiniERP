@@ -157,4 +157,27 @@ class ProjectControllerTest extends TestCase
             ->assertDontSee('Click a status to update it.')
             ->assertDontSee(route('projects.status', $project));
     }
+
+    public function test_new_project_button_follows_the_office_and_site_permissions(): void
+    {
+        [$contractor] = $this->contractorWithOwner();
+        $role = new Role(['name' => 'Sections only', 'description' => 'Test']);
+        $role->slug = 'sections-only';
+        $role->type = \App\Enums\RoleType::Contractor;
+        $role->save();
+        $role->permissions()->sync(\App\Models\Permission::whereIn('name', [
+            'dashboard.view', 'office_projects.view', 'office_projects.create', 'office_projects.edit', 'site_projects.view',
+        ])->pluck('id'));
+        $user = User::factory()->create(['contractor_id' => $contractor->id, 'role_id' => $role->id]);
+        $this->actingAs($user);
+
+        $this->get(route('office-projects.index'))->assertOk()->assertSee('New Project');
+        $this->get(route('site-projects.index'))->assertOk()->assertDontSee('New Project');
+        $this->get(route('office-projects.create'))->assertOk();
+        $this->get(route('site-projects.create'))->assertForbidden();
+
+        $project = Project::factory()->for($contractor)->create(['category' => 'office']);
+        $this->get(route('office-projects.index'))->assertSee(route('projects.edit', $project), false);
+        $this->get(route('projects.edit', $project))->assertOk();
+    }
 }

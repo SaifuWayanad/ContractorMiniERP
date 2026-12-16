@@ -7,7 +7,7 @@
 @section('content')
 <x-page-header :title="$sectionTitle ?? 'Projects'" subtitle="All your jobs, by client, status and schedule.">
     <x-slot:actions>
-        @can('create', App\Models\Project::class)
+        @can('createIn', [App\Models\Project::class, $category ?? null])
             <a href="{{ route($createRoute ?? 'projects.create') }}" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg me-1"></i>New Project</a>
         @endcan
     </x-slot:actions>
